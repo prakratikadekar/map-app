@@ -9,7 +9,7 @@ import { PlaceInfoCard } from '@/components/place-info-card';
 import { PlaceListRow } from '@/components/place-list-row';
 import { SearchBar } from '@/components/search-bar';
 import { ThemedText } from '@/components/themed-text';
-import { BottomTabInset, Colors, Spacing, Typography } from '@/constants/theme';
+import { BottomTabInset, Colors, ScreenPadding, Spacing, Typography } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { usePlaces } from '@/hooks/use-places';
 import { filterPlaces } from '@/lib/filter-places';
@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   listContent: {
-    paddingHorizontal: Spacing.three,
+    paddingHorizontal: ScreenPadding,
     flexGrow: 1,
   },
   headerBlock: {
@@ -196,8 +196,8 @@ const styles = StyleSheet.create({
   },
   sheet: {
     position: 'absolute',
-    left: 16,
-    right: 16,
+    left: ScreenPadding,
+    right: ScreenPadding,
     bottom: 16,
   },
 });

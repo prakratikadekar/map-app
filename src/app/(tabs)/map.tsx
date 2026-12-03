@@ -8,7 +8,8 @@ import { FilterPanel } from '@/components/filter-panel';
 import { PlaceInfoCard } from '@/components/place-info-card';
 import { PlaceMap } from '@/components/place-map';
 import { SearchBar } from '@/components/search-bar';
-import { BottomTabInset, Colors } from '@/constants/theme';
+import { ThemedText } from '@/components/themed-text';
+import { BottomTabInset, Colors, ScreenPadding } from '@/constants/theme';
 import { usePlaces } from '@/hooks/use-places';
 import { filterPlaces } from '@/lib/filter-places';
 import { defaultFilters, isFiltering } from '@/types/filters';
@@ -67,6 +68,7 @@ export default function MapScreen() {
     <View style={styles.container}>
       <PlaceMap
         places={visiblePlaces}
+        allPlaces={places}
         onMarkerPress={(place) => {
           setShowFilterPanel(false);
           setSelectedPlaceId(place.id);
@@ -94,6 +96,14 @@ export default function MapScreen() {
             />
           </Pressable>
         </View>
+
+        {places.length > 0 && visiblePlaces.length === 0 && (
+          <View style={styles.emptyBanner}>
+            <ThemedText themeColor="textSecondary" style={styles.emptyText}>
+              No places match your search or filters.
+            </ThemedText>
+          </View>
+        )}
       </View>
 
       <Pressable
@@ -152,8 +162,8 @@ const styles = StyleSheet.create({
   },
   topOverlay: {
     position: 'absolute',
-    left: 16,
-    right: 16,
+    left: ScreenPadding,
+    right: ScreenPadding,
   },
   searchRow: {
     flexDirection: 'row',
@@ -180,9 +190,26 @@ const styles = StyleSheet.create({
     width: 18,
     height: 18,
   },
+  emptyBanner: {
+    marginTop: 12,
+    alignSelf: 'center',
+    maxWidth: '90%',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  emptyText: {
+    textAlign: 'center',
+  },
   addButton: {
     position: 'absolute',
-    right: 16,
+    right: ScreenPadding,
     width: 60,
     height: 60,
     borderRadius: 30,
@@ -205,8 +232,8 @@ const styles = StyleSheet.create({
   },
   sheet: {
     position: 'absolute',
-    left: 16,
-    right: 16,
+    left: ScreenPadding,
+    right: ScreenPadding,
     bottom: 16,
   },
 });

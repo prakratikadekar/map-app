@@ -117,3 +117,10 @@ export const Spacing = {
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;
+
+// Horizontal inset for screen-edge content (search bars, headers, scroll content,
+// floating sheets/buttons) — not for internal component padding like a button's own
+// label padding. Measured against where this device's status bar clock text actually
+// starts (~29dp at 3x density) rather than reusing Spacing.three (16), which read as
+// noticeably tighter against the screen edge than the status bar above it.
+export const ScreenPadding = 28;

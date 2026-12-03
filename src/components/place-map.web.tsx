@@ -6,6 +6,7 @@ import type { Place } from '@/types/place';
 
 type PlaceMapProps = {
   places: Place[];
+  allPlaces: Place[];
   onMarkerPress?: (place: Place) => void;
 };
 

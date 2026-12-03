@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Colors, Typography } from '@/constants/theme';
@@ -7,6 +7,10 @@ import { Colors, Typography } from '@/constants/theme';
 type SaveToMapButtonProps = {
   variant?: 'save' | 'dropPin';
   onPress?: () => void;
+  /** Overrides the button's default `alignSelf: 'flex-start'` — needed when centering
+   * it alone in a column (e.g. the "Drop pin" fallback), since that default assumes
+   * the row-based Save/Cancel context it was built for. */
+  style?: StyleProp<ViewStyle>;
 };
 
 const variantConfig = {
@@ -22,7 +26,7 @@ const variantConfig = {
   },
 };
 
-export function SaveToMapButton({ variant = 'save', onPress }: SaveToMapButtonProps) {
+export function SaveToMapButton({ variant = 'save', onPress, style }: SaveToMapButtonProps) {
   const config = variantConfig[variant];
 
   return (
@@ -32,6 +36,7 @@ export function SaveToMapButton({ variant = 'save', onPress }: SaveToMapButtonPr
         styles.button,
         { backgroundColor: config.backgroundColor },
         pressed && styles.pressed,
+        style,
       ]}>
       <Image source={config.icon} style={styles.icon} tintColor="#FFFFFF" />
       <ThemedText style={styles.label}>{config.label}</ThemedText>

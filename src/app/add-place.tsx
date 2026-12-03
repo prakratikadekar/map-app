@@ -13,7 +13,7 @@ import { StarRating } from '@/components/star-rating';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { VisitToggle } from '@/components/visit-toggle';
-import { Colors, Spacing, Typography } from '@/constants/theme';
+import { Colors, ScreenPadding, Spacing, Typography } from '@/constants/theme';
 import { usePlaces } from '@/hooks/use-places';
 import { useTheme } from '@/hooks/use-theme';
 import { searchPlaces, type PlaceSearchResult } from '@/lib/place-search';
@@ -119,34 +119,50 @@ export default function AddPlaceScreen() {
     }
   }
 
+  // Figma has a single "← Back" link on every step of this flow, not a separate
+  // back-link + page title + close-X header: on the search step it's the only way
+  // out (closes the whole modal), and on the details step it returns to search.
+  // Android's hardware/gesture back already pops this modal route on its own, so
+  // dropping the close button here doesn't remove any way to dismiss the flow.
+  function handleBack() {
+    if (step === 'details') {
+      setStep('search');
+    } else {
+      router.back();
+    }
+  }
+
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-        <View style={styles.header}>
-          {step === 'details' ? (
-            <Pressable onPress={() => setStep('search')} hitSlop={8}>
-              <ThemedText style={styles.headerAction}>‹ Back</ThemedText>
-            </Pressable>
-          ) : (
-            <View style={styles.headerActionSpacer} />
-          )}
-          <ThemedText style={styles.title}>Add a place</ThemedText>
-          <Pressable onPress={() => router.back()} hitSlop={8}>
-            <Image
-              source={require('@/assets/images/close.svg')}
-              style={styles.closeIcon}
-              tintColor={theme.text}
-            />
-          </Pressable>
-        </View>
+        <Pressable onPress={handleBack} hitSlop={8} style={styles.backRow}>
+          <Image
+            source={require('@/assets/images/back.svg')}
+            style={styles.backIcon}
+            tintColor={theme.text}
+          />
+          <ThemedText style={styles.backLabel}>Back</ThemedText>
+        </Pressable>
 
         {step === 'search' && (
           <View style={styles.searchStep}>
+            <View style={styles.titleBlock}>
+              <ThemedText style={styles.title}>Add a place</ThemedText>
+              <ThemedText style={styles.subtitle}>Save it to your place of memories.</ThemedText>
+            </View>
+
             <SearchBar
               value={query}
               onChangeText={handleQueryChange}
               placeholder="Search for a place or address"
             />
+
+            {!isSearching && !searchError && results.length > 0 && (
+              <ThemedText style={styles.resultCount}>
+                {results.length} result{results.length === 1 ? '' : 's'}
+              </ThemedText>
+            )}
+
             <ScrollView
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={styles.resultsContent}>
@@ -172,16 +188,29 @@ export default function AddPlaceScreen() {
                     No places found.
                   </ThemedText>
                 )}
-              {results.map((result) => (
-                <SearchResultRow
-                  key={result.id}
-                  name={result.name}
-                  address={result.address}
-                  category={result.category}
-                  onPress={() => selectResult(result)}
-                />
+              {results.map((result, index) => (
+                <View key={result.id}>
+                  {index > 0 && <View style={styles.resultDivider} />}
+                  <SearchResultRow
+                    name={result.name}
+                    address={result.address}
+                    category={result.category}
+                    onPress={() => selectResult(result)}
+                  />
+                </View>
               ))}
             </ScrollView>
+
+            <View style={styles.dropPinFooter}>
+              <ThemedText style={styles.dropPinPrompt}>
+                Can&apos;t find what you&apos;re looking for?
+              </ThemedText>
+              {/* Manually dropping a pin (without a search result) isn't built yet —
+                  there's no source for its coordinates (current map center? device
+                  location?) and no data model gap, just an unwired flow. Visually
+                  present per Figma; intentionally a no-op until that's designed. */}
+              <SaveToMapButton variant="dropPin" style={styles.dropPinButton} />
+            </View>
           </View>
         )}
 
@@ -210,7 +239,7 @@ export default function AddPlaceScreen() {
 
             <VisitToggle visited={visited} onChange={setVisited} />
 
-            <ThemedText style={styles.sectionLabel}>Reflection</ThemedText>
+            <ThemedText style={styles.sectionLabel}>Your thoughts</ThemedText>
             <View style={styles.reflectionArea}>
               <ReflectionEntry value={reflection} onChangeText={setReflection} fill />
             </View>
@@ -237,32 +266,56 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
   },
-  header: {
+  backRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: Spacing.three,
+    alignSelf: 'flex-start',
+    gap: 10,
+    paddingHorizontal: ScreenPadding,
     paddingVertical: Spacing.two,
   },
-  headerAction: {
+  backIcon: {
+    width: 7,
+    height: 15,
+  },
+  backLabel: {
     fontFamily: Typography.labels.fontFamily,
     fontSize: Typography.labels.fontSize,
-    color: Colors.light.primary,
-  },
-  headerActionSpacer: {
-    width: 40,
   },
   title: {
-    fontFamily: Typography.labels.fontFamily,
-    fontSize: 17,
+    fontFamily: Typography.headings.fontFamily,
+    fontSize: Typography.headings.fontSize,
   },
-  closeIcon: {
-    width: 16,
-    height: 16,
+  subtitle: {
+    fontFamily: Typography.body.fontFamily,
+    fontSize: Typography.body.fontSize,
+    fontStyle: 'italic',
+  },
+  resultCount: {
+    fontFamily: Typography.labels.fontFamily,
+    fontSize: Typography.labels.fontSize,
+    fontStyle: 'italic',
+  },
+  resultDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: Colors.light.backgroundElement,
+  },
+  dropPinFooter: {
+    alignItems: 'center',
+    gap: Spacing.two,
+    paddingVertical: Spacing.three,
+  },
+  dropPinPrompt: {
+    fontFamily: Typography.body.fontFamily,
+    fontSize: Typography.body.fontSize,
+    textAlign: 'center',
+  },
+  dropPinButton: {
+    alignSelf: 'center',
   },
   searchStep: {
     flex: 1,
-    paddingHorizontal: Spacing.three,
+    paddingHorizontal: ScreenPadding,
     gap: Spacing.two,
   },
   resultsContent: {
@@ -281,7 +334,7 @@ const styles = StyleSheet.create({
   },
   detailsContent: {
     flexGrow: 1,
-    paddingHorizontal: Spacing.three,
+    paddingHorizontal: ScreenPadding,
     paddingBottom: Spacing.five,
     gap: Spacing.two,
   },

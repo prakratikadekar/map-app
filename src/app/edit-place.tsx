@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { CategoryTag } from '@/components/category-tag';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Colors, Spacing, Typography } from '@/constants/theme';
+import { Colors, ScreenPadding, Spacing, Typography } from '@/constants/theme';
 import { usePlaces } from '@/hooks/use-places';
 import { useTheme } from '@/hooks/use-theme';
 import { ALL_CATEGORIES } from '@/types/filters';
@@ -131,7 +131,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: Spacing.three,
+    paddingHorizontal: ScreenPadding,
     paddingVertical: Spacing.two,
   },
   headerSpacer: {
@@ -153,7 +153,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
   },
   content: {
-    paddingHorizontal: Spacing.three,
+    paddingHorizontal: ScreenPadding,
     paddingBottom: Spacing.five,
     gap: Spacing.two,
   },

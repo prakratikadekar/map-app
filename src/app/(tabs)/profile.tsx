@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CategoryTag } from '@/components/category-tag';
 import { ThemedText } from '@/components/themed-text';
-import { BottomTabInset, Spacing, Typography } from '@/constants/theme';
+import { BottomTabInset, ScreenPadding, Spacing, Typography } from '@/constants/theme';
 import { usePlaces } from '@/hooks/use-places';
 import { useTheme } from '@/hooks/use-theme';
 import { ALL_CATEGORIES } from '@/types/filters';
@@ -93,7 +93,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    paddingHorizontal: Spacing.three,
+    paddingHorizontal: ScreenPadding,
     gap: Spacing.two,
   },
   title: {
