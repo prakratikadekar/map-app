@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "my-map-app",
+    "name": "Pinned",
     "slug": "my-map-app",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -40,6 +40,14 @@
         "expo-status-bar",
         {
           "style": "dark"
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose a photo to attach to a place you've saved.",
+          "cameraPermission": false,
+          "microphonePermission": false
         }
       ]
     ],

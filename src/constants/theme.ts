@@ -22,11 +22,15 @@ const light = {
   primary: '#2D4F52',
   accent: '#C4913A',
 
-  // Categories (Figma: "Restaurant" / "Cafe" / "Museum" / "Park")
+  // Categories (Figma: "Restaurant" / "Cafe" / "Museum" / "Park" / "Market" / "Bookstore")
   restaurant: '#B5562E',
   cafe: '#8C6D3F',
   museum: '#5C7A8A',
   park: '#6B8754',
+  // Added 2026-12-24 from Figma's updated Tags component. Market's color is the same
+  // value as the Secondary accent.
+  market: '#C4913A',
+  bookstore: '#934A78',
 
   // Misc (Figma: "Star Rating Color" / "Miscellaneous/Segmented Control - Selected Fill")
   starRating: '#E2C966',

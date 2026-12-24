@@ -1,19 +1,52 @@
-import type { PlaceCategory } from '@/types/place';
+import type { Place, PlaceCategory } from '@/types/place';
 
-export const ALL_CATEGORIES: PlaceCategory[] = ['restaurant', 'cafe', 'museum', 'park'];
+// Order matches Figma's Tags row: Restaurant, Cafe, Park, Museum, Market, Bookstore.
+export const ALL_CATEGORIES: PlaceCategory[] = [
+  'restaurant',
+  'cafe',
+  'park',
+  'museum',
+  'market',
+  'bookstore',
+];
 
 export type VisitFilter = 'all' | 'visited' | 'notVisited';
 
 export type PlaceFilters = {
+  /** Empty = any location. Values come from `placeLocation()`. */
+  locations: string[];
   categories: PlaceCategory[];
+  /** 0 = any rating; otherwise the minimum star count (1–5). */
+  minRating: number;
   visited: VisitFilter;
 };
 
 export const defaultFilters: PlaceFilters = {
+  locations: [],
   categories: ALL_CATEGORIES,
+  minRating: 0,
   visited: 'all',
 };
 
 export function isFiltering(filters: PlaceFilters): boolean {
-  return filters.categories.length !== ALL_CATEGORIES.length || filters.visited !== 'all';
+  return (
+    filters.locations.length > 0 ||
+    filters.categories.length !== ALL_CATEGORIES.length ||
+    filters.minRating > 0 ||
+    filters.visited !== 'all'
+  );
+}
+
+/**
+ * The "city, state" part of a saved address, used as the Location filter's value.
+ * Add-a-Place formats addresses as "street, city, state" (see place-search.ts's
+ * formatAddress), so dropping the street when there are 3+ parts leaves the locality.
+ */
+export function placeLocation(place: Place): string | undefined {
+  const parts = place.address
+    ?.split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (!parts || parts.length === 0) return undefined;
+  return (parts.length >= 3 ? parts.slice(1) : parts).join(', ');
 }

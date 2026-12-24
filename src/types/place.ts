@@ -1,4 +1,4 @@
-export type PlaceCategory = 'restaurant' | 'cafe' | 'museum' | 'park';
+export type PlaceCategory = 'restaurant' | 'cafe' | 'park' | 'museum' | 'market' | 'bookstore';
 
 export type Place = {
   id: string;

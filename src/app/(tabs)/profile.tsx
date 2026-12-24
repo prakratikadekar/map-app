@@ -33,7 +33,7 @@ export default function ProfileScreen() {
     return { total: places.length, byCategory, visited, notVisited: places.length - visited };
   }, [places]);
 
-  const appName = Constants.expoConfig?.name ?? 'my-map-app';
+  const appName = Constants.expoConfig?.name ?? 'Pinned';
   const appVersion = Constants.expoConfig?.version;
 
   return (

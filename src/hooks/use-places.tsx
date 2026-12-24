@@ -9,6 +9,7 @@ import {
   type PropsWithChildren,
 } from 'react';
 
+import { deletePlacePhoto } from '@/lib/place-photos';
 import { loadPlaces, savePlaces } from '@/lib/places-storage';
 import type { Place } from '@/types/place';
 
@@ -71,7 +72,9 @@ export function PlacesProvider({ children }: PropsWithChildren) {
         );
       },
       async removePlace(id) {
+        const removed = placesRef.current.find((place) => place.id === id);
         await commit(placesRef.current.filter((place) => place.id !== id));
+        deletePlacePhoto(removed?.photoUri);
       },
     }),
     [places, isLoading, commit],

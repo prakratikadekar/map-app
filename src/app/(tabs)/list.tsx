@@ -12,7 +12,7 @@ import { ThemedText } from '@/components/themed-text';
 import { BottomTabInset, Colors, ScreenPadding, Spacing, Typography } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { usePlaces } from '@/hooks/use-places';
-import { filterPlaces } from '@/lib/filter-places';
+import { filterPlaces, matchesSearch } from '@/lib/filter-places';
 import { defaultFilters, isFiltering } from '@/types/filters';
 import type { Place } from '@/types/place';
 
@@ -29,14 +29,7 @@ export default function ListScreen() {
 
   const visiblePlaces = useMemo(() => {
     const byFilters = filterPlaces(places, filters);
-    const query = search.trim().toLowerCase();
-    const matched = query
-      ? byFilters.filter(
-          (place) =>
-            place.name.toLowerCase().includes(query) ||
-            place.address?.toLowerCase().includes(query),
-        )
-      : byFilters;
+    const matched = byFilters.filter((place) => matchesSearch(place, search));
     return [...matched].sort((a, b) => a.name.localeCompare(b.name));
   }, [places, filters, search]);
 
@@ -84,6 +77,13 @@ export default function ListScreen() {
                 />
               </Pressable>
             </View>
+            {/* Figma "List: Filter Result": an italic count under the search row once
+                the list is narrowed. Hidden when nothing matches — the empty state says so. */}
+            {(isFiltering(filters) || search.trim().length > 0) && visiblePlaces.length > 0 && (
+              <ThemedText style={styles.resultCount}>
+                {visiblePlaces.length} result{visiblePlaces.length === 1 ? '' : 's'}
+              </ThemedText>
+            )}
           </View>
         }
         ListEmptyComponent={
@@ -131,7 +131,8 @@ export default function ListScreen() {
         <View style={[styles.sheet, { bottom: sheetBottom }]}>
           <FilterPanel
             filters={filters}
-            onChange={setFilters}
+            places={places}
+            onApply={setFilters}
             onClose={() => setShowFilterPanel(false)}
           />
         </View>
@@ -180,6 +181,12 @@ const styles = StyleSheet.create({
   filterIcon: {
     width: 18,
     height: 18,
+  },
+  resultCount: {
+    fontFamily: Typography.labels.fontFamily,
+    fontSize: Typography.labels.fontSize,
+    fontStyle: 'italic',
+    color: Colors.light.labelsPrimary,
   },
   separator: {
     height: 1,

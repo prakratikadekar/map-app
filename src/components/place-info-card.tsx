@@ -96,14 +96,22 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 160,
   },
+  // Figma floats a plain white ✕ over the photo, which vanishes on light photos — a
+  // dark circular scrim (same tone as add-place's Back pill) keeps it visible on any image.
   closeButtonOverPhoto: {
     position: 'absolute',
     top: 12,
     right: 12,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(44, 31, 20, 0.45)',
   },
   closeIconOverPhoto: {
-    width: 24,
-    height: 24,
+    width: 14,
+    height: 14,
   },
   closeIcon: {
     width: 16,

@@ -10,6 +10,8 @@ const categoryColor: Record<PlaceCategory, string> = {
   cafe: Colors.light.cafe,
   museum: Colors.light.museum,
   park: Colors.light.park,
+  market: Colors.light.market,
+  bookstore: Colors.light.bookstore,
 };
 
 type SearchResultRowProps = {

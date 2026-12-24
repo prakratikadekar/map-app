@@ -29,6 +29,19 @@ const categoryConfig: Record<
     color: Colors.light.park,
     icon: require('@/assets/images/categoryIcons/park.svg'),
   },
+  // Icons below are Phosphor "light" stand-ins (shopping-cart-simple, book-open) — the
+  // Figma MCP export was rate-limited. Swap in Figma's exported SVGs at the same paths
+  // whenever available; nothing else needs to change.
+  market: {
+    label: 'Market',
+    color: Colors.light.market,
+    icon: require('@/assets/images/categoryIcons/market.svg'),
+  },
+  bookstore: {
+    label: 'Bookstore',
+    color: Colors.light.bookstore,
+    icon: require('@/assets/images/categoryIcons/bookstore.svg'),
+  },
 };
 
 type CategoryTagProps = {

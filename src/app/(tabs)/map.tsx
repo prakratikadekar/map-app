@@ -9,22 +9,26 @@ import { PlaceInfoCard } from '@/components/place-info-card';
 import { PlaceMap } from '@/components/place-map';
 import { SearchBar } from '@/components/search-bar';
 import { ThemedText } from '@/components/themed-text';
-import { BottomTabInset, Colors, ScreenPadding } from '@/constants/theme';
+import { BottomTabInset, Colors, ScreenPadding, Typography } from '@/constants/theme';
 import { usePlaces } from '@/hooks/use-places';
-import { filterPlaces } from '@/lib/filter-places';
+import { filterPlaces, matchesSearch } from '@/lib/filter-places';
 import { defaultFilters, isFiltering } from '@/types/filters';
 import type { Place } from '@/types/place';
 
 export default function MapScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { focusPlaceId } = useLocalSearchParams<{ focusPlaceId?: string }>();
+  const { focusPlaceId, dropPin } = useLocalSearchParams<{
+    focusPlaceId?: string;
+    dropPin?: string;
+  }>();
   const { places, updatePlace, removePlace } = usePlaces();
 
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState(defaultFilters);
   const [showFilterPanel, setShowFilterPanel] = useState(false);
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
+  const [showDropPinHint, setShowDropPinHint] = useState(false);
 
   // Coming back from the Add-a-Place flow: pop that new pin's info card open as a
   // confirmation. Adjusting state during render (comparing against the last id we've
@@ -36,26 +40,52 @@ export default function MapScreen() {
     setSelectedPlaceId(focusPlaceId);
   }
 
-  // Clearing the param is a call to the router (an external system), not local state,
+  // Add-a-Place's "Drop pin" button sends `dropPin` back here: show a hint that a tap
+  // anywhere on the map drops the pin (same render-time pattern as focusPlaceId above).
+  const [handledDropPin, setHandledDropPin] = useState<string | undefined>(undefined);
+  if (dropPin && dropPin !== handledDropPin) {
+    setHandledDropPin(dropPin);
+    setSelectedPlaceId(null);
+    setShowFilterPanel(false);
+    setShowDropPinHint(true);
+  }
+
+  // Clearing the params is a call to the router (an external system), not local state,
   // so it stays in an effect — just not bundled with the setState above.
   useEffect(() => {
-    if (focusPlaceId) {
-      router.setParams({ focusPlaceId: undefined });
+    if (focusPlaceId || dropPin) {
+      router.setParams({ focusPlaceId: undefined, dropPin: undefined });
     }
-  }, [focusPlaceId, router]);
+  }, [focusPlaceId, dropPin, router]);
+
+  // Any tap on open map (sheets closed — otherwise the backdrop catches it) starts a new
+  // place at that spot, opening the same details form as a search result.
+  function handleMapPress(point: { latitude: number; longitude: number; name?: string }) {
+    setShowDropPinHint(false);
+    setHandledDropPin(undefined);
+    router.push({
+      pathname: '/add-place',
+      params: {
+        latitude: String(point.latitude),
+        longitude: String(point.longitude),
+        ...(point.name ? { name: point.name } : {}),
+      },
+    });
+  }
 
   const visiblePlaces = useMemo(() => {
     const byFilters = filterPlaces(places, filters);
-    const query = search.trim().toLowerCase();
-    if (!query) return byFilters;
-    return byFilters.filter(
-      (place) =>
-        place.name.toLowerCase().includes(query) ||
-        place.address?.toLowerCase().includes(query),
-    );
+    return byFilters.filter((place) => matchesSearch(place, search));
   }, [places, filters, search]);
 
   const selectedPlace: Place | undefined = places.find((place) => place.id === selectedPlaceId);
+
+  // Where the camera should fly: the open place (incl. one just saved — focusPlaceId above
+  // selects it), otherwise the first search match. Without this, a place saved or found
+  // outside the current view (e.g. a search result in another city) was there but
+  // invisible, with nothing on screen to say so.
+  const searchMatch = search.trim() ? visiblePlaces[0] : undefined;
+  const cameraFocus = selectedPlace ?? searchMatch;
 
   // The floating nav bar (AppTabs) paints on top of this screen's content, so bottom
   // sheets need to clear its height + bottom inset instead of just the screen edge —
@@ -71,8 +101,14 @@ export default function MapScreen() {
         allPlaces={places}
         onMarkerPress={(place) => {
           setShowFilterPanel(false);
+          setShowDropPinHint(false);
           setSelectedPlaceId(place.id);
         }}
+        onMapPress={handleMapPress}
+        focusPlace={cameraFocus}
+        // An open info card covers the lower part of the map, so park the pin in the
+        // upper quarter of the screen instead of dead center (where it'd be hidden).
+        focusOffsetY={selectedPlace ? 220 : 0}
       />
 
       <View style={[styles.topOverlay, { top: insets.top + 12 }]} pointerEvents="box-none">
@@ -97,12 +133,37 @@ export default function MapScreen() {
           </Pressable>
         </View>
 
-        {places.length > 0 && visiblePlaces.length === 0 && (
-          <View style={styles.emptyBanner}>
+        {showDropPinHint && (
+          <Pressable style={styles.hintBanner} onPress={() => setShowDropPinHint(false)}>
+            <ThemedText style={styles.hintText}>Tap anywhere on the map to drop a pin</ThemedText>
+            <Image
+              source={require('@/assets/images/close.svg')}
+              style={styles.hintClose}
+              tintColor={Colors.light.background}
+            />
+          </Pressable>
+        )}
+
+        {/* Searching/filtering hides every non-matching pin. Without saying so on screen,
+            a leftover search (e.g. "Midtown com") made it look like saved places had
+            vanished — so always show what's narrowing the map, with a one-tap way out. */}
+        {places.length > 0 && (search.trim().length > 0 || isFiltering(filters)) && (
+          <Pressable
+            style={styles.emptyBanner}
+            onPress={() => {
+              setSearch('');
+              setFilters(defaultFilters);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Clear search and filters">
             <ThemedText themeColor="textSecondary" style={styles.emptyText}>
-              No places match your search or filters.
+              {visiblePlaces.length === 0
+                ? 'No places match your search or filters.'
+                : `Showing ${visiblePlaces.length} of ${places.length} places`}
+              {'  ·  '}
+              <ThemedText style={styles.clearLink}>Show all</ThemedText>
             </ThemedText>
-          </View>
+          </Pressable>
         )}
       </View>
 
@@ -147,7 +208,8 @@ export default function MapScreen() {
         <View style={[styles.sheet, { bottom: sheetBottom }]}>
           <FilterPanel
             filters={filters}
-            onChange={setFilters}
+            places={places}
+            onApply={setFilters}
             onClose={() => setShowFilterPanel(false)}
           />
         </View>
@@ -206,6 +268,35 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     textAlign: 'center',
+  },
+  clearLink: {
+    color: Colors.light.primary,
+    textDecorationLine: 'underline',
+  },
+  hintBanner: {
+    marginTop: 12,
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: Colors.light.accent,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  hintText: {
+    fontFamily: Typography.labels.fontFamily,
+    fontSize: Typography.labels.fontSize,
+    color: Colors.light.background,
+  },
+  hintClose: {
+    width: 9,
+    height: 9,
   },
   addButton: {
     position: 'absolute',

@@ -1,10 +1,11 @@
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CategoryTag } from '@/components/category-tag';
+import { PhotoHeader } from '@/components/photo-header';
 import { ReflectionEntry } from '@/components/reflection-entry';
 import { SaveToMapButton } from '@/components/save-to-map-button';
 import { SearchBar } from '@/components/search-bar';
@@ -16,18 +17,46 @@ import { VisitToggle } from '@/components/visit-toggle';
 import { Colors, ScreenPadding, Spacing, Typography } from '@/constants/theme';
 import { usePlaces } from '@/hooks/use-places';
 import { useTheme } from '@/hooks/use-theme';
-import { searchPlaces, type PlaceSearchResult } from '@/lib/place-search';
+import { persistPlacePhoto, pickPlacePhoto } from '@/lib/place-photos';
+import { reverseGeocode, searchPlaces, type PlaceSearchResult } from '@/lib/place-search';
 import { ALL_CATEGORIES } from '@/types/filters';
 import type { PlaceCategory } from '@/types/place';
 
 type Step = 'search' | 'details';
 
+/** What the details step is filling in — from a search result, or a pin dropped on the map. */
+type Draft = {
+  name: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+  source: 'search' | 'pin';
+};
+
+/**
+ * Route params when opened from a map tap (see map.tsx): the tapped coordinates, plus
+ * the label's name when the tap landed on one of Google's own map labels (POIs).
+ */
+type AddPlaceParams = { latitude?: string; longitude?: string; name?: string };
+
+function draftFromParams(params: AddPlaceParams): Draft | null {
+  const latitude = Number(params.latitude);
+  const longitude = Number(params.longitude);
+  if (!params.latitude || !params.longitude || Number.isNaN(latitude) || Number.isNaN(longitude)) {
+    return null;
+  }
+  return { name: params.name ?? '', address: '', latitude, longitude, source: 'pin' };
+}
+
 export default function AddPlaceScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  const params = useLocalSearchParams<AddPlaceParams>();
   const { addPlace } = usePlaces();
 
-  const [step, setStep] = useState<Step>('search');
+  const [initialPin] = useState(() => draftFromParams(params));
+  const [step, setStep] = useState<Step>(initialPin ? 'details' : 'search');
 
   // Search step
   const [query, setQuery] = useState('');
@@ -35,12 +64,15 @@ export default function AddPlaceScreen() {
   const [isSearching, setIsSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
 
-  // Details step — seeded from whichever result was tapped
-  const [selected, setSelected] = useState<PlaceSearchResult | null>(null);
+  // Details step
+  const [draft, setDraft] = useState<Draft | null>(initialPin);
+  const [isLookingUp, setIsLookingUp] = useState(initialPin !== null);
   const [category, setCategory] = useState<PlaceCategory>('restaurant');
+  const categoryTouched = useRef(false);
   const [rating, setRating] = useState(0);
   const [visited, setVisited] = useState(false);
   const [reflection, setReflection] = useState('');
+  const [photoUri, setPhotoUri] = useState<string | undefined>(undefined);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -85,29 +117,91 @@ export default function AddPlaceScreen() {
     };
   }, [query]);
 
-  function selectResult(result: PlaceSearchResult) {
-    setSelected(result);
-    setCategory(result.category);
+  // A dropped pin starts with just coordinates — look up what's there to pre-fill the
+  // address (and a name, if it's a named place). Never overwrites anything the user has
+  // already typed, and a failed lookup just leaves the fields for them to fill in.
+  useEffect(() => {
+    if (!initialPin) return;
+    const controller = new AbortController();
+    reverseGeocode(initialPin.latitude, initialPin.longitude, controller.signal)
+      .then((found) => {
+        if (!found) return;
+        setDraft((current) =>
+          current
+            ? {
+                ...current,
+                name: current.name || found.name || '',
+                address: current.address || found.address,
+              }
+            : current,
+        );
+        if (!categoryTouched.current) setCategory(found.category);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLookingUp(false);
+      });
+    return () => controller.abort();
+  }, [initialPin]);
+
+  function resetDetails() {
     setRating(0);
     setVisited(false);
     setReflection('');
+    setPhotoUri(undefined);
     setSaveError(null);
+    categoryTouched.current = false;
+  }
+
+  function selectResult(result: PlaceSearchResult) {
+    setDraft({
+      name: result.name,
+      address: result.address,
+      latitude: result.latitude,
+      longitude: result.longitude,
+      source: 'search',
+    });
+    setCategory(result.category);
+    resetDetails();
     setStep('details');
   }
 
+  // "Drop pin": there's no coordinate to drop it at from this screen, so hand back to
+  // the map, which shows a "tap anywhere" hint — the tap then reopens this flow with
+  // the tapped spot (see map.tsx).
+  function handleDropPin() {
+    router.dismissTo({ pathname: '/map', params: { dropPin: '1' } });
+  }
+
+  async function handlePickPhoto() {
+    try {
+      const uri = await pickPlacePhoto();
+      if (uri) setPhotoUri(uri);
+    } catch {
+      setSaveError("Couldn't open your photos — please try again.");
+    }
+  }
+
   async function handleSave() {
-    if (!selected || isSaving) return;
+    if (!draft || isSaving) return;
+    const name = draft.name.trim();
+    if (!name) {
+      setSaveError('Give this place a name.');
+      return;
+    }
     setIsSaving(true);
     setSaveError(null);
     try {
+      const savedPhotoUri = photoUri ? await persistPlacePhoto(photoUri) : undefined;
       const newPlace = await addPlace({
-        name: selected.name,
-        address: selected.address,
+        name,
+        address: draft.address.trim() || undefined,
         category,
-        latitude: selected.latitude,
-        longitude: selected.longitude,
+        latitude: draft.latitude,
+        longitude: draft.longitude,
         rating: rating > 0 ? rating : undefined,
         reflection: reflection.trim() || undefined,
+        photoUri: savedPhotoUri,
         visited,
       });
       // Hand off to the map tab with the new pin's id so it can pop the info card
@@ -119,125 +213,78 @@ export default function AddPlaceScreen() {
     }
   }
 
-  // Figma has a single "← Back" link on every step of this flow, not a separate
-  // back-link + page title + close-X header: on the search step it's the only way
-  // out (closes the whole modal), and on the details step it returns to search.
-  // Android's hardware/gesture back already pops this modal route on its own, so
-  // dropping the close button here doesn't remove any way to dismiss the flow.
+  // Figma has a single "← Back" link on every step of this flow: on the search step it
+  // closes the modal, on the details step it returns to search — except for a dropped
+  // pin, which came straight from the map and so goes straight back there.
   function handleBack() {
-    if (step === 'details') {
+    if (step === 'details' && draft?.source === 'search') {
       setStep('search');
     } else {
       router.back();
     }
   }
 
-  return (
-    <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
-        <Pressable onPress={handleBack} hitSlop={8} style={styles.backRow}>
-          <Image
-            source={require('@/assets/images/back.svg')}
-            style={styles.backIcon}
-            tintColor={theme.text}
+  function renderBack(color: string, overPhoto = false) {
+    return (
+      <Pressable
+        onPress={handleBack}
+        hitSlop={8}
+        style={[styles.backRow, overPhoto && styles.backRowOverPhoto]}>
+        <Image source={require('@/assets/images/back.svg')} style={styles.backIcon} tintColor={color} />
+        <ThemedText style={[styles.backLabel, { color }]}>Back</ThemedText>
+      </Pressable>
+    );
+  }
+
+  if (step === 'details' && draft) {
+    return (
+      <ThemedView style={styles.container}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[styles.detailsScroll, { paddingBottom: insets.bottom + Spacing.five }]}>
+          <PhotoHeader
+            uri={photoUri}
+            height={insets.top + 150}
+            onPick={handlePickPhoto}
+            onRemove={() => setPhotoUri(undefined)}
           />
-          <ThemedText style={styles.backLabel}>Back</ThemedText>
-        </Pressable>
 
-        {step === 'search' && (
-          <View style={styles.searchStep}>
+          <View style={styles.detailsContent}>
             <View style={styles.titleBlock}>
-              <ThemedText style={styles.title}>Add a place</ThemedText>
-              <ThemedText style={styles.subtitle}>Save it to your place of memories.</ThemedText>
+              <TextInput
+                value={draft.name}
+                onChangeText={(name) => setDraft({ ...draft, name })}
+                placeholder="Name this place"
+                placeholderTextColor={Colors.light.textSecondary}
+                style={styles.nameInput}
+                accessibilityLabel="Place name"
+              />
+              <TextInput
+                value={draft.address}
+                onChangeText={(address) => setDraft({ ...draft, address })}
+                placeholder={isLookingUp ? 'Looking up address…' : 'Add an address (optional)'}
+                placeholderTextColor={Colors.light.textSecondary}
+                style={styles.addressInput}
+                accessibilityLabel="Address"
+              />
             </View>
 
-            <SearchBar
-              value={query}
-              onChangeText={handleQueryChange}
-              placeholder="Search for a place or address"
-            />
+            <StarRating rating={rating} onChange={setRating} size={24.96} />
 
-            {!isSearching && !searchError && results.length > 0 && (
-              <ThemedText style={styles.resultCount}>
-                {results.length} result{results.length === 1 ? '' : 's'}
-              </ThemedText>
-            )}
+            <VisitToggle visited={visited} onChange={setVisited} />
 
-            <ScrollView
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={styles.resultsContent}>
-              {isSearching && (
-                <ActivityIndicator color={Colors.light.primary} style={styles.spinner} />
-              )}
-              {!isSearching && searchError && (
-                <ThemedText themeColor="textSecondary" style={styles.hint}>
-                  {searchError}
-                </ThemedText>
-              )}
-              {!isSearching && !searchError && query.trim().length === 0 && (
-                <ThemedText themeColor="textSecondary" style={styles.hint}>
-                  Search for a place to add it to your
-                  map.
-                </ThemedText>
-              )}
-              {!isSearching &&
-                !searchError &&
-                query.trim().length >= 2 &&
-                results.length === 0 && (
-                  <ThemedText themeColor="textSecondary" style={styles.hint}>
-                    No places found.
-                  </ThemedText>
-                )}
-              {results.map((result, index) => (
-                <View key={result.id}>
-                  {index > 0 && <View style={styles.resultDivider} />}
-                  <SearchResultRow
-                    name={result.name}
-                    address={result.address}
-                    category={result.category}
-                    onPress={() => selectResult(result)}
-                  />
-                </View>
-              ))}
-            </ScrollView>
-
-            <View style={styles.dropPinFooter}>
-              <ThemedText style={styles.dropPinPrompt}>
-                Can&apos;t find what you&apos;re looking for?
-              </ThemedText>
-              {/* Manually dropping a pin (without a search result) isn't built yet —
-                  there's no source for its coordinates (current map center? device
-                  location?) and no data model gap, just an unwired flow. Visually
-                  present per Figma; intentionally a no-op until that's designed. */}
-              <SaveToMapButton variant="dropPin" style={styles.dropPinButton} />
-            </View>
-          </View>
-        )}
-
-        {step === 'details' && selected && (
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={styles.detailsContent}>
-            <View style={styles.titleBlock}>
-              <ThemedText style={styles.placeName}>{selected.name}</ThemedText>
-              <ThemedText themeColor="textSecondary" style={styles.placeAddress}>
-                {selected.address}
-              </ThemedText>
-            </View>
-
-            <ThemedText style={styles.sectionLabel}>Category</ThemedText>
             <View style={styles.categoryRow}>
               {ALL_CATEGORIES.map((option) => (
-                <Pressable key={option} onPress={() => setCategory(option)}>
+                <Pressable
+                  key={option}
+                  onPress={() => {
+                    categoryTouched.current = true;
+                    setCategory(option);
+                  }}>
                   <CategoryTag category={option} selected={category === option} />
                 </Pressable>
               ))}
             </View>
-
-            <ThemedText style={styles.sectionLabel}>Your rating</ThemedText>
-            <StarRating rating={rating} onChange={setRating} />
-
-            <VisitToggle visited={visited} onChange={setVisited} />
 
             <ThemedText style={styles.sectionLabel}>Your thoughts</ThemedText>
             <View style={styles.reflectionArea}>
@@ -255,8 +302,77 @@ export default function AddPlaceScreen() {
               <SaveToMapButton onPress={handleSave} />
               {isSaving && <ActivityIndicator color={Colors.light.primary} />}
             </View>
+          </View>
+        </ScrollView>
+
+        {/* Floats over the photo header, as in Figma (light text over a photo). */}
+        <View style={[styles.backOverlay, { top: insets.top }]}>
+          {renderBack(photoUri ? Colors.light.background : theme.text, !!photoUri)}
+        </View>
+      </ThemedView>
+    );
+  }
+
+  return (
+    <ThemedView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={['top', 'bottom']}>
+        {renderBack(theme.text)}
+
+        <View style={styles.searchStep}>
+          <View style={styles.titleBlock}>
+            <ThemedText style={styles.title}>Add a place</ThemedText>
+            <ThemedText style={styles.subtitle}>Save it to your place of memories.</ThemedText>
+          </View>
+
+          <SearchBar
+            value={query}
+            onChangeText={handleQueryChange}
+            placeholder="Search for a place or address"
+          />
+
+          {!isSearching && !searchError && results.length > 0 && (
+            <ThemedText style={styles.resultCount}>
+              {results.length} result{results.length === 1 ? '' : 's'}
+            </ThemedText>
+          )}
+
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.resultsContent}>
+            {isSearching && <ActivityIndicator color={Colors.light.primary} style={styles.spinner} />}
+            {!isSearching && searchError && (
+              <ThemedText themeColor="textSecondary" style={styles.hint}>
+                {searchError}
+              </ThemedText>
+            )}
+            {!isSearching && !searchError && query.trim().length === 0 && (
+              <ThemedText themeColor="textSecondary" style={styles.hint}>
+                Search for a place to add it to your map.
+              </ThemedText>
+            )}
+            {!isSearching && !searchError && query.trim().length >= 2 && results.length === 0 && (
+              <ThemedText themeColor="textSecondary" style={styles.hint}>
+                No places found.
+              </ThemedText>
+            )}
+            {results.map((result, index) => (
+              <View key={result.id}>
+                {index > 0 && <View style={styles.resultDivider} />}
+                <SearchResultRow
+                  name={result.name}
+                  address={result.address}
+                  category={result.category}
+                  onPress={() => selectResult(result)}
+                />
+              </View>
+            ))}
           </ScrollView>
-        )}
+
+          <View style={styles.dropPinFooter}>
+            <ThemedText style={styles.dropPinPrompt}>
+              Can&apos;t find what you&apos;re looking for?
+            </ThemedText>
+            <SaveToMapButton variant="dropPin" style={styles.dropPinButton} onPress={handleDropPin} />
+          </View>
+        </View>
       </SafeAreaView>
     </ThemedView>
   );
@@ -273,6 +389,20 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingHorizontal: ScreenPadding,
     paddingVertical: Spacing.two,
+  },
+  // Figma puts light "Back" text straight on the photo, which disappears on a light
+  // photo — a soft scrim keeps it legible on any image.
+  backRowOverPhoto: {
+    marginLeft: ScreenPadding - 10,
+    marginTop: Spacing.one,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: 'rgba(44, 31, 20, 0.45)',
+  },
+  backOverlay: {
+    position: 'absolute',
+    left: 0,
   },
   backIcon: {
     width: 7,
@@ -332,24 +462,29 @@ const styles = StyleSheet.create({
     marginTop: Spacing.four,
     paddingHorizontal: Spacing.three,
   },
+  detailsScroll: {
+    flexGrow: 1,
+  },
   detailsContent: {
     flexGrow: 1,
     paddingHorizontal: ScreenPadding,
-    paddingBottom: Spacing.five,
     gap: Spacing.two,
   },
   titleBlock: {
     gap: 2,
     marginTop: Spacing.three,
-    marginBottom: Spacing.two,
   },
-  placeName: {
+  nameInput: {
     fontFamily: Typography.headings.fontFamily,
     fontSize: Typography.headings.fontSize,
+    color: Colors.light.labelsPrimary,
+    padding: 0,
   },
-  placeAddress: {
+  addressInput: {
     fontFamily: Typography.body.fontFamily,
     fontSize: Typography.body.fontSize,
+    color: Colors.light.textSecondary,
+    padding: 0,
   },
   sectionLabel: {
     fontFamily: Typography.labels.fontFamily,
@@ -363,7 +498,7 @@ const styles = StyleSheet.create({
   },
   reflectionArea: {
     flex: 1,
-    minHeight: 120,
+    minHeight: 160,
   },
   errorText: {
     fontFamily: Typography.labels.fontFamily,

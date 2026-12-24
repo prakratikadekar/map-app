@@ -12,6 +12,8 @@ const categories = {
   cafe: { color: '#8C6D3F', icon: 'categoryIcons/cafe.svg' },
   museum: { color: '#5C7A8A', icon: 'categoryIcons/museum.svg' },
   park: { color: '#6B8754', icon: 'categoryIcons/park.svg' },
+  market: { color: '#C4913A', icon: 'categoryIcons/market.svg' },
+  bookstore: { color: '#934A78', icon: 'categoryIcons/bookstore.svg' },
 };
 
 // Simple rounded teardrop pin path in a 32x40 box.
@@ -78,9 +80,33 @@ async function generate(name, config) {
   console.log(`generated markers for ${name}`);
 }
 
+// Cluster bubbles: when several saved places would overlap on screen, the map shows one
+// of these with the count instead (see src/lib/cluster-places.ts). Apple-Maps-style round
+// badge in the app's Primary accent with a white ring + number. Counts above 9 share "9+".
+const CLUSTER_SIZE = 84; // px, @3x-equivalent for a ~28pt bubble
+const CLUSTER_LABELS = ['2', '3', '4', '5', '6', '7', '8', '9', '9+'];
+
+async function generateCluster(label) {
+  const r = CLUSTER_SIZE / 2;
+  const fontSize = label.length > 1 ? CLUSTER_SIZE * 0.36 : CLUSTER_SIZE * 0.44;
+  const svg = `
+  <svg width="${CLUSTER_SIZE}" height="${CLUSTER_SIZE}" viewBox="0 0 ${CLUSTER_SIZE} ${CLUSTER_SIZE}" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="${r}" cy="${r}" r="${r - 4}" fill="#2D4F52" stroke="#FFFFFF" stroke-width="6" />
+    <text x="50%" y="50%" dy="0.35em" text-anchor="middle"
+      font-family="Segoe UI, Helvetica, Arial, sans-serif" font-weight="700"
+      font-size="${fontSize}" fill="#FFFFFF">${label}</text>
+  </svg>`;
+  const file = label === '9+' ? 'cluster-9plus.png' : `cluster-${label}.png`;
+  await sharp(Buffer.from(svg)).png().toFile(path.join(OUT_DIR, file));
+}
+
 (async () => {
   for (const [name, config] of Object.entries(categories)) {
     await generate(name, config);
   }
+  for (const label of CLUSTER_LABELS) {
+    await generateCluster(label);
+  }
+  console.log('generated cluster bubbles');
   console.log('done');
 })();
