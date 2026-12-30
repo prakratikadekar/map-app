@@ -100,9 +100,30 @@ async function generateCluster(label) {
   await sharp(Buffer.from(svg)).png().toFile(path.join(OUT_DIR, file));
 }
 
+// Zoomed-out dots: when the map is zoomed far out, pins become small colored dots instead
+// of icon teardrops (see place-map.tsx DOT_ZOOM) — a calmer overview, with the icons back
+// once you zoom in. Visited = solid dot with a white ring; not visited = white dot with a
+// colored ring, mirroring the filled/outline pins.
+const DOT_SIZE = 42; // px, @3x-equivalent for a ~14pt dot
+
+async function generateDots(name, config) {
+  const r = DOT_SIZE / 2;
+  const svg = (fill, stroke, strokeWidth) => `
+  <svg width="${DOT_SIZE}" height="${DOT_SIZE}" viewBox="0 0 ${DOT_SIZE} ${DOT_SIZE}" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="${r}" cy="${r}" r="${r - strokeWidth / 2 - 1}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeWidth}" />
+  </svg>`;
+  await sharp(Buffer.from(svg(config.color, '#FFFFFF', 6)))
+    .png()
+    .toFile(path.join(OUT_DIR, `${name}-dot-visited.png`));
+  await sharp(Buffer.from(svg('#FFFFFF', config.color, 8)))
+    .png()
+    .toFile(path.join(OUT_DIR, `${name}-dot-not-visited.png`));
+}
+
 (async () => {
   for (const [name, config] of Object.entries(categories)) {
     await generate(name, config);
+    await generateDots(name, config);
   }
   for (const label of CLUSTER_LABELS) {
     await generateCluster(label);

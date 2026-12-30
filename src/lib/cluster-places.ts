@@ -33,7 +33,11 @@ function worldPoint(place: Place) {
   };
 }
 
-export function clusterPlaces(places: Place[], zoom: number): MapItem[] {
+export function clusterPlaces(
+  places: Place[],
+  zoom: number,
+  radiusDp: number = CLUSTER_RADIUS_DP,
+): MapItem[] {
   const scale = 2 ** zoom;
   const points = places.map((place) => ({ place, ...worldPoint(place) }));
   const used = new Set<number>();
@@ -47,7 +51,7 @@ export function clusterPlaces(places: Place[], zoom: number): MapItem[] {
       if (used.has(j)) continue;
       const dx = (points[j].x - points[i].x) * scale;
       const dy = (points[j].y - points[i].y) * scale;
-      if (Math.hypot(dx, dy) < CLUSTER_RADIUS_DP) {
+      if (Math.hypot(dx, dy) < radiusDp) {
         used.add(j);
         members.push(points[j]);
       }

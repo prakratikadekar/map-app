@@ -18,6 +18,8 @@ export type PlaceFilters = {
   categories: PlaceCategory[];
   /** 0 = any rating; otherwise the minimum star count (1–5). */
   minRating: number;
+  /** Empty = any list. Otherwise places on at least one of these lists. */
+  listIds: string[];
   visited: VisitFilter;
 };
 
@@ -25,6 +27,7 @@ export const defaultFilters: PlaceFilters = {
   locations: [],
   categories: ALL_CATEGORIES,
   minRating: 0,
+  listIds: [],
   visited: 'all',
 };
 
@@ -33,6 +36,7 @@ export function isFiltering(filters: PlaceFilters): boolean {
     filters.locations.length > 0 ||
     filters.categories.length !== ALL_CATEGORIES.length ||
     filters.minRating > 0 ||
+    filters.listIds.length > 0 ||
     filters.visited !== 'all'
   );
 }

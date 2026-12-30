@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View }
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CategoryTag } from '@/components/category-tag';
+import { ListPicker } from '@/components/list-picker';
 import { PhotoHeader } from '@/components/photo-header';
 import { ReflectionEntry } from '@/components/reflection-entry';
 import { SaveToMapButton } from '@/components/save-to-map-button';
@@ -73,6 +74,7 @@ export default function AddPlaceScreen() {
   const [visited, setVisited] = useState(false);
   const [reflection, setReflection] = useState('');
   const [photoUri, setPhotoUri] = useState<string | undefined>(undefined);
+  const [listIds, setListIds] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -145,6 +147,7 @@ export default function AddPlaceScreen() {
   }, [initialPin]);
 
   function resetDetails() {
+    setListIds([]);
     setRating(0);
     setVisited(false);
     setReflection('');
@@ -202,6 +205,7 @@ export default function AddPlaceScreen() {
         rating: rating > 0 ? rating : undefined,
         reflection: reflection.trim() || undefined,
         photoUri: savedPhotoUri,
+        listIds: listIds.length > 0 ? listIds : undefined,
         visited,
       });
       // Hand off to the map tab with the new pin's id so it can pop the info card
@@ -290,6 +294,10 @@ export default function AddPlaceScreen() {
             <View style={styles.reflectionArea}>
               <ReflectionEntry value={reflection} onChangeText={setReflection} fill />
             </View>
+
+            {/* Figma: "Add to list (optional)" under Your thoughts. */}
+            <ThemedText style={styles.sectionLabel}>Add to list (optional)</ThemedText>
+            <ListPicker selectedIds={listIds} onChange={setListIds} />
 
             {saveError && <ThemedText style={styles.errorText}>{saveError}</ThemedText>}
 

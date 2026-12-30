@@ -10,8 +10,8 @@ import {
 } from 'react';
 
 import { deletePlacePhoto } from '@/lib/place-photos';
-import { loadPlaces, savePlaces } from '@/lib/places-storage';
-import type { Place } from '@/types/place';
+import { loadLists, loadPlaces, saveLists, savePlaces } from '@/lib/places-storage';
+import type { Place, PlaceList } from '@/types/place';
 
 function generateId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -23,6 +23,9 @@ type PlacesContextValue = {
   addPlace: (place: Omit<Place, 'id' | 'createdAt'>) => Promise<Place>;
   updatePlace: (id: string, updates: Partial<Omit<Place, 'id'>>) => Promise<void>;
   removePlace: (id: string) => Promise<void>;
+  lists: PlaceList[];
+  /** Creates a list (or returns the existing one with the same name, case-insensitive). */
+  addList: (name: string, description?: string) => Promise<PlaceList>;
 };
 
 const PlacesContext = createContext<PlacesContextValue | null>(null);
@@ -42,10 +45,16 @@ export function PlacesProvider({ children }: PropsWithChildren) {
   // newer write with stale data.
   const saveQueueRef = useRef(Promise.resolve());
 
+  const [lists, setLists] = useState<PlaceList[]>([]);
+  const listsRef = useRef<PlaceList[]>([]);
+  const listsSaveQueueRef = useRef(Promise.resolve());
+
   useEffect(() => {
-    loadPlaces().then((loaded) => {
-      placesRef.current = loaded;
-      setPlaces(loaded);
+    Promise.all([loadPlaces(), loadLists()]).then(([loadedPlaces, loadedLists]) => {
+      placesRef.current = loadedPlaces;
+      setPlaces(loadedPlaces);
+      listsRef.current = loadedLists;
+      setLists(loadedLists);
       setIsLoading(false);
     });
   }, []);
@@ -71,13 +80,33 @@ export function PlacesProvider({ children }: PropsWithChildren) {
           placesRef.current.map((place) => (place.id === id ? { ...place, ...updates } : place)),
         );
       },
+      lists,
+      async addList(name, description) {
+        const trimmed = name.trim();
+        const existing = listsRef.current.find(
+          (list) => list.name.toLowerCase() === trimmed.toLowerCase(),
+        );
+        if (existing) return existing;
+        const list: PlaceList = {
+          id: generateId(),
+          name: trimmed,
+          description: description?.trim() || undefined,
+          createdAt: new Date().toISOString(),
+        };
+        const next = [...listsRef.current, list];
+        listsRef.current = next;
+        setLists(next);
+        listsSaveQueueRef.current = listsSaveQueueRef.current.then(() => saveLists(next));
+        await listsSaveQueueRef.current;
+        return list;
+      },
       async removePlace(id) {
         const removed = placesRef.current.find((place) => place.id === id);
         await commit(placesRef.current.filter((place) => place.id !== id));
         deletePlacePhoto(removed?.photoUri);
       },
     }),
-    [places, isLoading, commit],
+    [places, isLoading, commit, lists],
   );
 
   return <PlacesContext.Provider value={value}>{children}</PlacesContext.Provider>;

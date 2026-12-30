@@ -34,6 +34,9 @@ export function filterPlaces(places: Place[], filters: PlaceFilters): Place[] {
     }
     if (!filters.categories.includes(place.category)) return false;
     if (filters.minRating > 0 && (place.rating ?? 0) < filters.minRating) return false;
+    if (filters.listIds.length > 0 && !place.listIds?.some((id) => filters.listIds.includes(id))) {
+      return false;
+    }
     if (filters.visited === 'visited' && !place.visited) return false;
     if (filters.visited === 'notVisited' && place.visited) return false;
     return true;

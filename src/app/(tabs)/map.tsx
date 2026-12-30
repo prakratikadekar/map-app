@@ -200,6 +200,7 @@ export default function MapScreen() {
             onChangeRating={(rating) => updatePlace(selectedPlace.id, { rating })}
             onChangeVisited={(visited) => updatePlace(selectedPlace.id, { visited })}
             onChangeReflection={(reflection) => updatePlace(selectedPlace.id, { reflection })}
+            onChangeLists={(listIds) => updatePlace(selectedPlace.id, { listIds })}
           />
         </ScrollView>
       )}

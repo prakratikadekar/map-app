@@ -12,4 +12,15 @@ export type Place = {
   photoUri?: string;
   visited: boolean;
   createdAt: string;
+  /** Custom lists this place is on (PlaceList ids). A place can be on several. */
+  listIds?: string[];
+};
+
+/** A user-created collection of places, e.g. "Portland trip". */
+export type PlaceList = {
+  id: string;
+  name: string;
+  /** Optional note about the list, e.g. "Best stores to collect comics". */
+  description?: string;
+  createdAt: string;
 };

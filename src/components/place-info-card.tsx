@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { CategoryTag } from '@/components/category-tag';
 import { EditDeleteButtons } from '@/components/edit-delete-buttons';
+import { ListPicker } from '@/components/list-picker';
 import { ReflectionEntry } from '@/components/reflection-entry';
 import { StarRating } from '@/components/star-rating';
 import { ThemedText } from '@/components/themed-text';
@@ -19,6 +20,7 @@ type PlaceInfoCardProps = {
   onChangeRating: (rating: number) => void;
   onChangeVisited: (visited: boolean) => void;
   onChangeReflection: (reflection: string) => void;
+  onChangeLists: (listIds: string[]) => void;
 };
 
 export function PlaceInfoCard({
@@ -29,6 +31,7 @@ export function PlaceInfoCard({
   onChangeRating,
   onChangeVisited,
   onChangeReflection,
+  onChangeLists,
 }: PlaceInfoCardProps) {
   const theme = useTheme();
 
@@ -40,7 +43,8 @@ export function PlaceInfoCard({
     <Pressable
       onPress={onClose}
       hitSlop={8}
-      style={place.photoUri ? styles.closeButtonOverPhoto : undefined}>
+      style={place.photoUri ? styles.closeButtonOverPhoto : undefined}
+    >
       <Image
         source={require('@/assets/images/close.svg')}
         style={place.photoUri ? styles.closeIconOverPhoto : styles.closeIcon}
@@ -75,6 +79,10 @@ export function PlaceInfoCard({
         <VisitToggle visited={place.visited} onChange={onChangeVisited} />
 
         <ReflectionEntry value={place.reflection ?? ''} onChangeText={onChangeReflection} />
+
+        {/* Figma's "On lists" section — tap a list to add/remove this place, or make a new one. */}
+        <ThemedText style={styles.onListsLabel}>On lists:</ThemedText>
+        <ListPicker selectedIds={place.listIds ?? []} onChange={onChangeLists} />
 
         <EditDeleteButtons onEdit={onEdit} onDelete={onDelete} />
       </View>
@@ -139,6 +147,11 @@ const styles = StyleSheet.create({
   name: {
     fontFamily: Typography.headings.fontFamily,
     fontSize: Typography.headings.fontSize,
+  },
+  onListsLabel: {
+    fontFamily: Typography.labels.fontFamily,
+    fontSize: Typography.labels.fontSize,
+    marginTop: 4,
   },
   address: {
     fontFamily: Typography.labels.fontFamily,

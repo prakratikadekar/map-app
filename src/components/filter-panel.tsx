@@ -6,6 +6,7 @@ import { CategoryTag } from '@/components/category-tag';
 import { StarRating } from '@/components/star-rating';
 import { ThemedText } from '@/components/themed-text';
 import { Colors, Typography } from '@/constants/theme';
+import { usePlaces } from '@/hooks/use-places';
 import {
   ALL_CATEGORIES,
   defaultFilters,
@@ -30,7 +31,7 @@ type FilterPanelProps = {
   onClose: () => void;
 };
 
-type Section = 'menu' | 'location' | 'category' | 'rating' | 'visit';
+type Section = 'menu' | 'location' | 'category' | 'rating' | 'lists' | 'visit';
 
 // Figma values not (yet) in theme.ts — only used by this panel.
 const VALUE_GREY = '#A59B8E';
@@ -57,12 +58,14 @@ const sectionTitles: Record<Exclude<Section, 'menu'>, string> = {
   location: 'Location',
   category: 'Category',
   rating: 'Rating',
+  lists: 'Your Lists',
   visit: 'Visit Status',
 };
 
 export function FilterPanel({ filters, places, onApply, onClose }: FilterPanelProps) {
   // Edits stay local until "Apply filters" — closing the panel discards them.
   const [draft, setDraft] = useState(filters);
+  const { lists } = usePlaces();
   const [section, setSection] = useState<Section>('menu');
 
   const locationOptions = useMemo(() => {
@@ -76,14 +79,23 @@ export function FilterPanel({ filters, places, onApply, onClose }: FilterPanelPr
 
   // "All categories" is stored as the full list (see defaultFilters), but in the picker
   // nothing-checked reads more naturally as "no category filter".
-  const checkedCategories = draft.categories.length === ALL_CATEGORIES.length ? [] : draft.categories;
+  const checkedCategories =
+    draft.categories.length === ALL_CATEGORIES.length ? [] : draft.categories;
 
   function toggleCategory(category: PlaceCategory) {
     const next = checkedCategories.includes(category)
       ? checkedCategories.filter((c) => c !== category)
       : [...checkedCategories, category];
-    const categories = next.length === 0 || next.length === ALL_CATEGORIES.length ? ALL_CATEGORIES : next;
+    const categories =
+      next.length === 0 || next.length === ALL_CATEGORIES.length ? ALL_CATEGORIES : next;
     setDraft({ ...draft, categories });
+  }
+
+  function toggleList(id: string) {
+    const listIds = draft.listIds.includes(id)
+      ? draft.listIds.filter((l) => l !== id)
+      : [...draft.listIds, id];
+    setDraft({ ...draft, listIds });
   }
 
   function toggleLocation(location: string) {
@@ -106,7 +118,18 @@ export function FilterPanel({ filters, places, onApply, onClose }: FilterPanelPr
         : checkedCategories.length <= 2
           ? checkedCategories.map((c) => categoryPlural[c]).join(', ')
           : `${checkedCategories.length} categories`,
-    rating: draft.minRating === 0 ? undefined : draft.minRating === 5 ? '5 stars' : `${draft.minRating}+ stars`,
+    rating:
+      draft.minRating === 0
+        ? undefined
+        : draft.minRating === 5
+          ? '5 stars'
+          : `${draft.minRating}+ stars`,
+    lists:
+      draft.listIds.length === 0
+        ? undefined
+        : draft.listIds.length === 1
+          ? lists.find((l) => l.id === draft.listIds[0])?.name
+          : `${draft.listIds.length} lists`,
     visit: visitOptions.find((o) => o.value === draft.visited && o.value !== 'all')?.label,
   };
 
@@ -118,7 +141,8 @@ export function FilterPanel({ filters, places, onApply, onClose }: FilterPanelPr
             onPress={() => setSection('menu')}
             hitSlop={8}
             style={styles.backButton}
-            accessibilityLabel="Back to filters">
+            accessibilityLabel="Back to filters"
+          >
             <Image
               source={require('@/assets/images/chevron-right.svg')}
               style={[styles.backIcon, { transform: [{ rotate: '180deg' }] }]}
@@ -129,7 +153,12 @@ export function FilterPanel({ filters, places, onApply, onClose }: FilterPanelPr
         <ThemedText style={styles.title}>
           {section === 'menu' ? 'Filter' : sectionTitles[section]}
         </ThemedText>
-        <Pressable onPress={onClose} hitSlop={8} style={styles.closeButton} accessibilityLabel="Close filters">
+        <Pressable
+          onPress={onClose}
+          hitSlop={8}
+          style={styles.closeButton}
+          accessibilityLabel="Close filters"
+        >
           <Image source={require('@/assets/images/close-thin.svg')} style={styles.closeIcon} />
         </Pressable>
       </View>
@@ -137,13 +166,27 @@ export function FilterPanel({ filters, places, onApply, onClose }: FilterPanelPr
       <View style={styles.rows}>
         {section === 'menu' && (
           <Rows>
-            <MenuRow label="Location" value={summaries.location} onPress={() => setSection('location')} />
-            <MenuRow label="Category" value={summaries.category} onPress={() => setSection('category')} />
+            <MenuRow
+              label="Location"
+              value={summaries.location}
+              onPress={() => setSection('location')}
+            />
+            <MenuRow
+              label="Category"
+              value={summaries.category}
+              onPress={() => setSection('category')}
+            />
             <MenuRow label="Rating" value={summaries.rating} onPress={() => setSection('rating')} />
-            {/* Custom Lists aren't built yet (see TODO.md "Design gaps" #1), so this
-                row is shown per the design but disabled rather than leading nowhere. */}
-            <MenuRow label="Your Lists" value="Coming soon" disabled />
-            <MenuRow label="Visit Status" value={summaries.visit} onPress={() => setSection('visit')} />
+            <MenuRow
+              label="Your Lists"
+              value={summaries.lists}
+              onPress={() => setSection('lists')}
+            />
+            <MenuRow
+              label="Visit Status"
+              value={summaries.visit}
+              onPress={() => setSection('visit')}
+            />
           </Rows>
         )}
 
@@ -156,7 +199,8 @@ export function FilterPanel({ filters, places, onApply, onClose }: FilterPanelPr
                 <OptionRow
                   key={location}
                   selected={draft.locations.includes(location)}
-                  onPress={() => toggleLocation(location)}>
+                  onPress={() => toggleLocation(location)}
+                >
                   <ThemedText style={styles.rowLabel} numberOfLines={1}>
                     {location}
                   </ThemedText>
@@ -171,7 +215,8 @@ export function FilterPanel({ filters, places, onApply, onClose }: FilterPanelPr
               <OptionRow
                 key={category}
                 selected={checkedCategories.includes(category)}
-                onPress={() => toggleCategory(category)}>
+                onPress={() => toggleCategory(category)}
+              >
                 <CategoryTag category={category} selected={checkedCategories.includes(category)} />
               </OptionRow>
             ))}
@@ -184,7 +229,8 @@ export function FilterPanel({ filters, places, onApply, onClose }: FilterPanelPr
               <OptionRow
                 key={rating}
                 selected={draft.minRating === rating}
-                onPress={() => setDraft({ ...draft, minRating: rating })}>
+                onPress={() => setDraft({ ...draft, minRating: rating })}
+              >
                 {rating === 0 ? (
                   <ThemedText style={styles.rowLabel}>Any</ThemedText>
                 ) : (
@@ -198,13 +244,35 @@ export function FilterPanel({ filters, places, onApply, onClose }: FilterPanelPr
           </Rows>
         )}
 
+        {section === 'lists' &&
+          (lists.length === 0 ? (
+            <ThemedText style={styles.emptyText}>
+              No lists yet — add one when saving a place, or from a place&apos;s card.
+            </ThemedText>
+          ) : (
+            <Rows>
+              {lists.map((list) => (
+                <OptionRow
+                  key={list.id}
+                  selected={draft.listIds.includes(list.id)}
+                  onPress={() => toggleList(list.id)}
+                >
+                  <ThemedText style={styles.rowLabel} numberOfLines={1}>
+                    {list.name}
+                  </ThemedText>
+                </OptionRow>
+              ))}
+            </Rows>
+          ))}
+
         {section === 'visit' && (
           <Rows>
             {visitOptions.map((option) => (
               <OptionRow
                 key={option.value}
                 selected={draft.visited === option.value}
-                onPress={() => setDraft({ ...draft, visited: option.value })}>
+                onPress={() => setDraft({ ...draft, visited: option.value })}
+              >
                 <ThemedText style={styles.rowLabel}>{option.label}</ThemedText>
               </OptionRow>
             ))}
@@ -221,7 +289,8 @@ export function FilterPanel({ filters, places, onApply, onClose }: FilterPanelPr
             setDraft(defaultFilters);
             onApply(defaultFilters);
           }}
-          style={[styles.button, { backgroundColor: Colors.light.background }]}>
+          style={[styles.button, { backgroundColor: Colors.light.background }]}
+        >
           <ThemedText style={styles.resetLabel}>Reset</ThemedText>
         </Pressable>
         <Pressable
@@ -234,7 +303,8 @@ export function FilterPanel({ filters, places, onApply, onClose }: FilterPanelPr
           style={[
             styles.button,
             { backgroundColor: Colors.light.primary, opacity: isFiltering(draft) ? 1 : 0.75 },
-          ]}>
+          ]}
+        >
           <ThemedText style={styles.applyLabel}>Apply filters</ThemedText>
         </Pressable>
       </View>
@@ -274,7 +344,8 @@ function MenuRow({
       disabled={disabled}
       style={[styles.row, disabled && styles.rowDisabled]}
       accessibilityRole="button"
-      accessibilityState={{ disabled }}>
+      accessibilityState={{ disabled }}
+    >
       <ThemedText style={styles.rowLabel}>{label}</ThemedText>
       <View style={styles.rowTrailing}>
         {value && (
@@ -304,7 +375,8 @@ function OptionRow({
       onPress={onPress}
       style={styles.row}
       accessibilityRole="checkbox"
-      accessibilityState={{ checked: selected }}>
+      accessibilityState={{ checked: selected }}
+    >
       <View style={styles.optionContent}>{children}</View>
       <View style={[styles.check, selected && styles.checkSelected]}>
         {selected && <View style={styles.checkDot} />}

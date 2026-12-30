@@ -58,7 +58,7 @@ Big day — everything below was built and verified on the Pixel 10 Pro emulator
 
 Flagged 2026-10-21 while reviewing what's left. These are places where either no design exists yet, or the design only implies an interaction without specifying it — as opposed to things that are designed but simply not built yet (e.g. the Filter Panel's full Location/Rating/Your Lists drill-down, which *is* fully designed in Figma already, see Phase 2's notes).
 
-1. **Custom Lists** — confirmed as a real intended feature (user-created place collections, e.g. "Portland trip"), but the creation flow isn't designed yet. `ListPill` stays presentational-only until Figma has it. **Waiting on you.**
+1. 🟡 **Custom Lists — built 2026-12-30 (create + add + filter); rename/delete still to do.** Original note: confirmed as a real intended feature (user-created place collections, e.g. "Portland trip"), but the creation flow isn't designed yet. `ListPill` stays presentational-only until Figma has it. **Waiting on you.**
 2. **Profile tab** — no Figma frame exists for this screen at all. What's live now ([profile.tsx](<src/app/(tabs)/profile.tsx>)) is an improvised stats/about layout, not something pulled from the design file — revisit once/if a real design shows up.
 3. **Dark mode** — no palette designed yet; `dark` currently just mirrors `light` in [theme.ts](src/constants/theme.ts).
 4. **Custom categories** — `PlaceCategory` is a hardcoded union (now 6 values as of 2026-12-24: restaurant/cafe/park/museum/market/bookstore), matching Figma's `Tags` component. Letting a user define their own category (name, color, icon) has no design behind it yet.
@@ -209,6 +209,22 @@ All of the above verified live on-device (not just `tsc`/`eslint`, though both s
 - **Gotcha found:** the dev client reads `extra` from the config baked in at native build time, not from Metro — so changes to `app.config.js` `extra` need `npx expo run:android`, not just a reload.
 - **Cost — keep it $0:** only Text Search *Pro* fields are requested (5,000 free requests/month per Google's current pricing; Enterprise fields like rating/hours would drop that to 1,000 — don't add them). **To do (you, in Google Cloud console):** APIs & Services → Places API (New) → Quotas → cap requests per day (e.g. 150 ≈ 4,650/month max), so it physically can't exceed the free tier. Search already waits until typing pauses (500 ms), so it's ~1 request per search, not per keystroke.
 - Category mapping from Google place types (`tea_house`/`cafe` → Cafe, `book_store` → Bookstore, `*_restaurant` → Restaurant, etc.), and addresses tidied to the same "street, city, state" shape the Location filter expects.
+
+## 2026-12-30 — Calmer map: dots when zoomed out, Google's place labels hidden
+
+- **Decision:** keep category icons in pins. Color alone isn't enough: Cafe/Market/Restaurant are all warm browns, Park/Museum both muted, and color-only meaning fails WCAG 1.4.1 for color-blind users. To keep the zoomed-out map calm (the original case-study concern), pins become **small colored dots below zoom 11** and turn back into icon pins when zoomed in ([place-map.tsx](src/components/place-map.tsx) `DOT_ZOOM`). Dots keep visited/not-visited as filled vs. ring. Dot images come from `generate-markers.js`.
+- **Google's own place icons and labels hidden** (businesses, landmarks, transit stations) via a map style, plus `pointsOfInterest: { including: [] }` on Apple Maps. Your pins are now the only icons on the map; roads, neighborhoods and park/water shading stay. Side effect: a tap can no longer land on a Google place label, so dropped pins always start from the reverse-geocoded address. (`onPOIClick` is still wired but won't fire with labels hidden.)
+- Verified on the emulator: no Google place labels at street zoom, and zooming out switches the pin to a dot.
+- Clustering uses a smaller merge radius for dots, since they're much smaller than pins.
+
+## 2026-12-30 — Custom lists
+
+- **Where lists are made:** at the moment a place is being sorted, not on Profile (decided with you). [ListPicker](src/components/list-picker.tsx) adds Figma's list pills plus a dashed "+ Create new list" pill. It appears as **"Add to list (optional)"** on the add-place screen and as **"On lists:"** on the place info card. "+ Create new list" opens a small bottom sheet (name → Create list), and the new list is selected straight away.
+- **Browsing:** through the existing filter panel. The **"Your Lists"** row is now live (it used to say "Coming soon"), works on both Map and List tabs, and shows places on any of the chosen lists.
+- **Data:** lists are stored under their own AsyncStorage key (`lists`); membership is `Place.listIds`, so a place can be on several lists. Existing places needed no migration. `addList` reuses an existing list if one already has the same name (ignoring case).
+- **Verified on the emulator:** created a list from Bookoff's card (selected immediately), then filtered by it → "Showing 1 of 13 places". The test list was then removed from storage (backed up first).
+- **Matched to Figma (same day):** the create sheet now follows Figma's "Create custom list bottom sheet" (21:4898) and "Custom list" field (21:4373): title "Create new list", "Name of list" and "Give the list a description" fields (48-high, 12-radius, faint border), and one "Save list" button that's faded until a name is typed. It's a floating card inset 11dp from each side, with no Cancel button (tap outside or press Back to dismiss). Lists can now store an optional `description`. Verified the empty and filled states on the emulator. The full "New list" screens (21:5037, 21:5166) couldn't be read: the Figma MCP hit its Starter-plan limit, so the sheet's placement came from the file's structure (inset 11, bottom ≈24).
+- **Still to do:** rename/delete a list (e.g. long-press in the filter's Your Lists screen), plus a list count on Profile. Needs a Figma pass: how list pills look on the info card.
 
 ## Open decisions
 1. ~~Profile screen (accounts)~~ — resolved in Phase 5: a stats-and-about view, no accounts (confirmed none are needed for a local single-device app). The screen's actual *design* is a separate, still-open gap — see "Design gaps" at the top.
