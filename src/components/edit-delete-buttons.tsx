@@ -11,10 +11,18 @@ type EditDeleteButtonsProps = {
 
 export function EditDeleteButtons({ onEdit, onDelete }: EditDeleteButtonsProps) {
   return (
+    // Delete on the left, Edit (the primary action) on the right — matches Figma's card.
     <View style={styles.row}>
       <Pressable
+        onPress={onDelete}
+        style={({ pressed }) => [styles.button, styles.delete, pressed && styles.pressed]}
+      >
+        <ThemedText style={styles.deleteLabel}>Delete</ThemedText>
+      </Pressable>
+      <Pressable
         onPress={onEdit}
-        style={({ pressed }) => [styles.button, styles.edit, pressed && styles.pressed]}>
+        style={({ pressed }) => [styles.button, styles.edit, pressed && styles.pressed]}
+      >
         <Image
           source={require('@/assets/images/edit.svg')}
           style={styles.icon}
@@ -22,21 +30,20 @@ export function EditDeleteButtons({ onEdit, onDelete }: EditDeleteButtonsProps) 
         />
         <ThemedText style={styles.editLabel}>Edit</ThemedText>
       </Pressable>
-      <Pressable
-        onPress={onDelete}
-        style={({ pressed }) => [styles.button, styles.delete, pressed && styles.pressed]}>
-        <ThemedText style={styles.deleteLabel}>Delete</ThemedText>
-      </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // Centered in the card, as in Figma's "Tap icon info card"; equal widths so the pair
+  // reads as balanced rather than one short + one long button.
   row: {
     flexDirection: 'row',
-    gap: 8,
+    justifyContent: 'center',
+    gap: 12,
   },
   button: {
+    minWidth: 106,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

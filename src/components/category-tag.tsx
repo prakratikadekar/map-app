@@ -1,14 +1,15 @@
 import { Image, type ImageProps } from 'expo-image';
+import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { TAG_COLORS } from '@/constants/tag-colors';
 import { Colors, Typography } from '@/constants/theme';
-import type { PlaceCategory } from '@/types/place';
+import { usePlaces } from '@/hooks/use-places';
+import { ALL_CATEGORIES } from '@/types/filters';
+import type { CategoryId, CustomTag, PlaceCategory } from '@/types/place';
 
-const categoryConfig: Record<
-  PlaceCategory,
-  { label: string; color: string; icon: ImageProps['source'] }
-> = {
+const categoryConfig: Record<PlaceCategory, CategoryInfo> = {
   restaurant: {
     label: 'Restaurant',
     color: Colors.light.restaurant,
@@ -44,13 +45,43 @@ const categoryConfig: Record<
   },
 };
 
+/** Every custom tag shares one generic icon (same Phosphor "light" style as above). */
+const CUSTOM_TAG_ICON = require('@/assets/images/categoryIcons/tag.svg');
+
+export type CategoryInfo = { label: string; color: string; icon: ImageProps['source'] };
+
+export function isCustomTag(category: CategoryId): category is CustomTag['id'] {
+  return category.startsWith('tag:');
+}
+
+/**
+ * Label, color and icon for a built-in category or a custom tag. A tag that no longer
+ * exists (there's no delete yet, but just in case) falls back to a neutral "Tag".
+ */
+export function categoryInfo(category: CategoryId, tags: CustomTag[]): CategoryInfo {
+  if (!isCustomTag(category)) return categoryConfig[category];
+  const tag = tags.find((t) => t.id === category);
+  return {
+    label: tag?.name ?? 'Tag',
+    color: tag ? TAG_COLORS[tag.color].hex : TAG_COLORS.slate.hex,
+    icon: CUSTOM_TAG_ICON,
+  };
+}
+
+/** Built-in categories first (in Figma's order), then the user's own tags, oldest first. */
+export function useCategoryOptions(): CategoryId[] {
+  const { tags } = usePlaces();
+  return useMemo(() => [...ALL_CATEGORIES, ...tags.map((tag) => tag.id)], [tags]);
+}
+
 type CategoryTagProps = {
-  category: PlaceCategory;
+  category: CategoryId;
   selected?: boolean;
 };
 
 export function CategoryTag({ category, selected = false }: CategoryTagProps) {
-  const config = categoryConfig[category];
+  const { tags } = usePlaces();
+  const config = categoryInfo(category, tags);
   const tint = selected ? config.color : Colors.light.text;
 
   return (
@@ -66,6 +97,7 @@ export function CategoryTag({ category, selected = false }: CategoryTagProps) {
 // VisitToggle's label, see theme.ts/TODO.md). Tags render at a bumped-up 12px instead,
 // with the pill's other dimensions scaled up to match.
 const LABEL_SIZE = 12;
+const LINE_HEIGHT = 16;
 
 const styles = StyleSheet.create({
   pill: {
@@ -86,6 +118,8 @@ const styles = StyleSheet.create({
   label: {
     fontFamily: Typography.miniLabel.fontFamily,
     fontSize: LABEL_SIZE,
-    lineHeight: LABEL_SIZE,
+    // A line height equal to the font size clipped descenders on Android ("g" in
+    // "Manga", "tag"); the 24-high pill still centers the taller line.
+    lineHeight: LINE_HEIGHT,
   },
 });

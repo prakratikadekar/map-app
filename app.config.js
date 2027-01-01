@@ -17,6 +17,11 @@ module.exports = ({ config }) => ({
     // Defaults to the same key as the map; set GOOGLE_PLACES_API_KEY to use a separate one.
     // With no key, search falls back to OpenStreetMap (Nominatim).
     googlePlacesApiKey: process.env.GOOGLE_PLACES_API_KEY || process.env.GOOGLE_MAPS_API_KEY,
+    // Google lets a key be restricted to Android apps *or* iOS apps, not both, so iPhone
+    // builds need their own key: restricted to iOS apps with bundle ID
+    // com.prakratikadekar.mymapapp, with Places API (New) enabled. Without it, search on
+    // iPhone uses OpenStreetMap. (iOS maps are Apple Maps and need no Google key.)
+    googlePlacesIosApiKey: process.env.GOOGLE_PLACES_IOS_API_KEY,
     // An Android-app-restricted key only accepts REST calls that identify the app by
     // package name + signing-cert SHA-1. This is the SHA-1 of android/app/debug.keystore
     // (React Native's public debug key — not a secret). A release build signed with a

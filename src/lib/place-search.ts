@@ -49,9 +49,13 @@ export async function searchPlaces(
 
 const extra = (Constants.expoConfig?.extra ?? {}) as {
   googlePlacesApiKey?: string;
+  googlePlacesIosApiKey?: string;
   androidCertSha1?: string;
 };
-const GOOGLE_PLACES_KEY = extra.googlePlacesApiKey;
+// A Google key is restricted to either Android or iOS apps, so each platform has its own
+// (see app.config.js). No key for this platform → OpenStreetMap only.
+const GOOGLE_PLACES_KEY =
+  Platform.OS === 'ios' ? extra.googlePlacesIosApiKey : extra.googlePlacesApiKey;
 const GOOGLE_TEXT_SEARCH = 'https://places.googleapis.com/v1/places:searchText';
 const GOOGLE_FIELD_MASK = [
   'places.id',
@@ -81,6 +85,10 @@ async function searchGoogle(query: string, signal?: AbortSignal): Promise<PlaceS
   if (Platform.OS === 'android' && extra.androidCertSha1) {
     headers['X-Android-Package'] = Constants.expoConfig?.android?.package ?? '';
     headers['X-Android-Cert'] = extra.androidCertSha1;
+  }
+  // Likewise an iOS-app-restricted key needs the calling app's bundle ID.
+  if (Platform.OS === 'ios') {
+    headers['X-Ios-Bundle-Identifier'] = Constants.expoConfig?.ios?.bundleIdentifier ?? '';
   }
 
   const response = await fetch(GOOGLE_TEXT_SEARCH, {

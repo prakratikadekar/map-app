@@ -55,7 +55,6 @@ This was the biggest lesson, and it kept coming back.
 On one day I mostly *used* Pinned, adding real places from Portland and New York, and reported whatever felt wrong. Almost every bug that day came from real use, not from a test.
 
 - **"I saved it, but it's not there."** I added a Brooklyn cafe and it seemed to vanish. It had saved fine. The search had picked the Brooklyn branch, and the map was still looking at Portland. Worse, the map centred itself on the *average* of all my places, which with Portland plus Brooklyn is somewhere in Kansas. That logic had worked perfectly with two places in one city. **Lesson: code built on "the data looks like today's data" breaks as soon as real data spreads out.**
-- **"All my pins disappeared."** Twelve places were saved, and only one showed. A search I'd typed earlier was still filtering the map, and nothing on screen said so. The fix was a banner, "Showing 1 of 12 places · Show all". **If something hides data, the screen has to say so, and offer a one-tap way out.**
 - **Data problem or code problem?** Search couldn't find a HEYTEA I knew existed. Before changing any code, Claude asked the search service directly. The free OpenStreetMap data simply didn't have that branch, so the app wasn't at fault. That made it a *product* decision: switch to Google's place search, which has better coverage but is a paid service. Rather than estimating the cost, we set a **ceiling**: only free-tier fields, a daily quota under the free allowance, and an automatic fall back to OpenStreetMap when the cap is hit. "It should be free" became something the setup guarantees.
 - **Test data can mislead.** To test photo upload, Claude picked the only image on the emulator, which was a screenshot of the app. Later I saw a place card that seemed to have the search screen inside it and reported it as a bug. It was the photo. **Clean up test data, and make test data look obviously fake.**
 - **That same photo exposed a real design flaw.** Figma floats a white ✕ and "Back" link over the photo. On a light photo they disappear. The design had only been tried with a dark example photo. A soft dark backdrop behind them fixed it. **Test designs with the content you didn't pick.**
@@ -74,7 +73,12 @@ A lot of what I built had no design behind it: the screens behind each filter ro
 
 A smaller example of the same instinct: when I renamed the app to "Pinned", we changed only what people see (the home-screen name and in-app text) and left the internal Android package ID alone. Changing that would have installed it as a brand-new app with none of my saved places, and broken the API key that's locked to it. **Separate what a thing is called from what identifies it.**
 
-## 10. If I started over
+## 10. Interaction details are mine to specify, and patterns carry over
+
+- **The AI builds what's described, not what's implied.** Many of the interactions I take for granted as a designer weren't there until I asked for them. Tapping outside a pop-up should close it. The "+" button for adding a place shouldn't float on top of an open place card. Pins shouldn't jump between count bubbles as you zoom in. None of these were in a static Figma frame, so none of them got built by default. A static design shows what each screen looks like, not how things behave in between. **Lesson: write down the interaction rules (dismissal, layering, what stays put during a transition) as part of the spec, or expect to report them one at a time.**
+- **An established pattern is a shortcut.** Once "Create new list" worked the way I wanted, with a dashed "+" pill that opens a floating sheet, a name field and one save button, adding "Create new tag" took one sentence: *do the same thing as custom lists, but with a name and a colour.* Claude turned the list sheet into a shared component and reused it, so both sheets open, look and dismiss the same way, and a future fix to one fixes both. **Lesson: get one instance of a pattern right, then name it when you ask for the next one.** It's the design-system idea applied to requests.
+
+## 11. If I started over
 
 1. Get a native build running on day one, before building features on web previews.
 2. Keep the project out of cloud-synced folders from the start.
@@ -83,6 +87,7 @@ A smaller example of the same instinct: when I renamed the app to "Pinned", we c
 5. Define "done" as "seen working on a device," with screenshots, from the beginning.
 6. Use the app with realistic, spread-out data early: different cities, a dozen places. Several "works fine" features only broke at that scale.
 7. Decide on paid services up front, with cost ceilings built in rather than estimates.
+8. Write a short interaction checklist next to the designs: how sheets dismiss, what sits on top of what, what should stay put when the view changes.
 
 ---
 

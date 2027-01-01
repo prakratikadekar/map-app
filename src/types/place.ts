@@ -1,10 +1,27 @@
+import type { TagColor } from '@/constants/tag-colors';
+
+/** The built-in categories. */
 export type PlaceCategory = 'restaurant' | 'cafe' | 'park' | 'museum' | 'market' | 'bookstore';
+
+/** Id of a user-created tag (CustomTag.id). The prefix keeps it apart from built-ins. */
+export type CustomTagId = `tag:${string}`;
+
+/** What a place is tagged as: a built-in category or one of the user's own tags. */
+export type CategoryId = PlaceCategory | CustomTagId;
+
+/** A user-created category, e.g. "Vintage shops" — made from "+ Create new tag". */
+export type CustomTag = {
+  id: CustomTagId;
+  name: string;
+  color: TagColor;
+  createdAt: string;
+};
 
 export type Place = {
   id: string;
   name: string;
   address?: string;
-  category: PlaceCategory;
+  category: CategoryId;
   latitude: number;
   longitude: number;
   rating?: number;

@@ -1,17 +1,23 @@
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { CategoryTag } from '@/components/category-tag';
+import { CategoryPicker } from '@/components/category-picker';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Colors, ScreenPadding, Spacing, Typography } from '@/constants/theme';
 import { usePlaces } from '@/hooks/use-places';
 import { useTheme } from '@/hooks/use-theme';
-import { ALL_CATEGORIES } from '@/types/filters';
-import type { PlaceCategory } from '@/types/place';
+import type { CategoryId } from '@/types/place';
 
 // Fixes the "Edit" no-op on PlaceInfoCard: name/address/category are set once at
 // creation (from the Add-a-Place search result) and had no way to be corrected
@@ -26,7 +32,7 @@ export default function EditPlaceScreen() {
 
   const [name, setName] = useState(place?.name ?? '');
   const [address, setAddress] = useState(place?.address ?? '');
-  const [category, setCategory] = useState<PlaceCategory>(place?.category ?? 'restaurant');
+  const [category, setCategory] = useState<CategoryId>(place?.category ?? 'restaurant');
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -98,20 +104,15 @@ export default function EditPlaceScreen() {
             />
 
             <ThemedText style={styles.sectionLabel}>Category</ThemedText>
-            <View style={styles.categoryRow}>
-              {ALL_CATEGORIES.map((option) => (
-                <Pressable key={option} onPress={() => setCategory(option)}>
-                  <CategoryTag category={option} selected={category === option} />
-                </Pressable>
-              ))}
-            </View>
+            <CategoryPicker value={category} onChange={setCategory} />
 
             {error && <ThemedText style={styles.errorText}>{error}</ThemedText>}
 
             <View style={styles.saveRow}>
               <Pressable
                 onPress={handleSave}
-                style={({ pressed }) => [styles.saveButton, pressed && styles.savePressed]}>
+                style={({ pressed }) => [styles.saveButton, pressed && styles.savePressed]}
+              >
                 <ThemedText style={styles.saveLabel}>Save changes</ThemedText>
               </Pressable>
               {isSaving && <ActivityIndicator color={Colors.light.primary} />}
@@ -168,11 +169,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     fontFamily: Typography.body.fontFamily,
     fontSize: Typography.body.fontSize,
-  },
-  categoryRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
   },
   errorText: {
     fontFamily: Typography.labels.fontFamily,

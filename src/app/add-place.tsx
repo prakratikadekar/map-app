@@ -1,10 +1,17 @@
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { CategoryTag } from '@/components/category-tag';
+import { CategoryPicker } from '@/components/category-picker';
 import { ListPicker } from '@/components/list-picker';
 import { PhotoHeader } from '@/components/photo-header';
 import { ReflectionEntry } from '@/components/reflection-entry';
@@ -20,8 +27,7 @@ import { usePlaces } from '@/hooks/use-places';
 import { useTheme } from '@/hooks/use-theme';
 import { persistPlacePhoto, pickPlacePhoto } from '@/lib/place-photos';
 import { reverseGeocode, searchPlaces, type PlaceSearchResult } from '@/lib/place-search';
-import { ALL_CATEGORIES } from '@/types/filters';
-import type { PlaceCategory } from '@/types/place';
+import type { CategoryId } from '@/types/place';
 
 type Step = 'search' | 'details';
 
@@ -68,7 +74,7 @@ export default function AddPlaceScreen() {
   // Details step
   const [draft, setDraft] = useState<Draft | null>(initialPin);
   const [isLookingUp, setIsLookingUp] = useState(initialPin !== null);
-  const [category, setCategory] = useState<PlaceCategory>('restaurant');
+  const [category, setCategory] = useState<CategoryId>('restaurant');
   const categoryTouched = useRef(false);
   const [rating, setRating] = useState(0);
   const [visited, setVisited] = useState(false);
@@ -233,8 +239,13 @@ export default function AddPlaceScreen() {
       <Pressable
         onPress={handleBack}
         hitSlop={8}
-        style={[styles.backRow, overPhoto && styles.backRowOverPhoto]}>
-        <Image source={require('@/assets/images/back.svg')} style={styles.backIcon} tintColor={color} />
+        style={[styles.backRow, overPhoto && styles.backRowOverPhoto]}
+      >
+        <Image
+          source={require('@/assets/images/back.svg')}
+          style={styles.backIcon}
+          tintColor={color}
+        />
         <ThemedText style={[styles.backLabel, { color }]}>Back</ThemedText>
       </Pressable>
     );
@@ -245,7 +256,11 @@ export default function AddPlaceScreen() {
       <ThemedView style={styles.container}>
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[styles.detailsScroll, { paddingBottom: insets.bottom + Spacing.five }]}>
+          contentContainerStyle={[
+            styles.detailsScroll,
+            { paddingBottom: insets.bottom + Spacing.five },
+          ]}
+        >
           <PhotoHeader
             uri={photoUri}
             height={insets.top + 150}
@@ -273,22 +288,25 @@ export default function AddPlaceScreen() {
               />
             </View>
 
-            <StarRating rating={rating} onChange={setRating} size={24.96} />
+            {/* Rating a place means you've been there, so it flips to Visited. */}
+            <StarRating
+              rating={rating}
+              onChange={(value) => {
+                setRating(value);
+                setVisited(true);
+              }}
+              size={24.96}
+            />
 
             <VisitToggle visited={visited} onChange={setVisited} />
 
-            <View style={styles.categoryRow}>
-              {ALL_CATEGORIES.map((option) => (
-                <Pressable
-                  key={option}
-                  onPress={() => {
-                    categoryTouched.current = true;
-                    setCategory(option);
-                  }}>
-                  <CategoryTag category={option} selected={category === option} />
-                </Pressable>
-              ))}
-            </View>
+            <CategoryPicker
+              value={category}
+              onChange={(option) => {
+                categoryTouched.current = true;
+                setCategory(option);
+              }}
+            />
 
             <ThemedText style={styles.sectionLabel}>Your thoughts</ThemedText>
             <View style={styles.reflectionArea}>
@@ -304,7 +322,8 @@ export default function AddPlaceScreen() {
             <View style={styles.saveRow}>
               <Pressable
                 onPress={() => router.back()}
-                style={({ pressed }) => [styles.cancelButton, pressed && styles.cancelPressed]}>
+                style={({ pressed }) => [styles.cancelButton, pressed && styles.cancelPressed]}
+              >
                 <ThemedText style={styles.cancelLabel}>Cancel</ThemedText>
               </Pressable>
               <SaveToMapButton onPress={handleSave} />
@@ -344,8 +363,13 @@ export default function AddPlaceScreen() {
             </ThemedText>
           )}
 
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.resultsContent}>
-            {isSearching && <ActivityIndicator color={Colors.light.primary} style={styles.spinner} />}
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={styles.resultsContent}
+          >
+            {isSearching && (
+              <ActivityIndicator color={Colors.light.primary} style={styles.spinner} />
+            )}
             {!isSearching && searchError && (
               <ThemedText themeColor="textSecondary" style={styles.hint}>
                 {searchError}
@@ -378,7 +402,11 @@ export default function AddPlaceScreen() {
             <ThemedText style={styles.dropPinPrompt}>
               Can&apos;t find what you&apos;re looking for?
             </ThemedText>
-            <SaveToMapButton variant="dropPin" style={styles.dropPinButton} onPress={handleDropPin} />
+            <SaveToMapButton
+              variant="dropPin"
+              style={styles.dropPinButton}
+              onPress={handleDropPin}
+            />
           </View>
         </View>
       </SafeAreaView>
@@ -498,11 +526,6 @@ const styles = StyleSheet.create({
     fontFamily: Typography.labels.fontFamily,
     fontSize: Typography.labels.fontSize,
     marginTop: Spacing.two,
-  },
-  categoryRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
   },
   reflectionArea: {
     flex: 1,

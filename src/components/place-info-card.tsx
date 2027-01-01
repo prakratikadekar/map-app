@@ -80,11 +80,16 @@ export function PlaceInfoCard({
 
         <ReflectionEntry value={place.reflection ?? ''} onChangeText={onChangeReflection} />
 
-        {/* Figma's "On lists" section — tap a list to add/remove this place, or make a new one. */}
-        <ThemedText style={styles.onListsLabel}>On lists:</ThemedText>
-        <ListPicker selectedIds={place.listIds ?? []} onChange={onChangeLists} />
+        {/* Figma's "On lists" section — tap a list to add/remove this place, or make a new one.
+            Grouped so the label sits close to its pills, with more room before the buttons. */}
+        <View style={styles.listsSection}>
+          <ThemedText style={styles.onListsLabel}>On lists:</ThemedText>
+          <ListPicker selectedIds={place.listIds ?? []} onChange={onChangeLists} />
+        </View>
 
-        <EditDeleteButtons onEdit={onEdit} onDelete={onDelete} />
+        <View style={styles.actions}>
+          <EditDeleteButtons onEdit={onEdit} onDelete={onDelete} />
+        </View>
       </View>
     </View>
   );
@@ -148,10 +153,16 @@ const styles = StyleSheet.create({
     fontFamily: Typography.headings.fontFamily,
     fontSize: Typography.headings.fontSize,
   },
+  listsSection: {
+    marginTop: 4,
+    gap: 6,
+  },
   onListsLabel: {
     fontFamily: Typography.labels.fontFamily,
     fontSize: Typography.labels.fontSize,
-    marginTop: 4,
+  },
+  actions: {
+    marginTop: 10,
   },
   address: {
     fontFamily: Typography.labels.fontFamily,

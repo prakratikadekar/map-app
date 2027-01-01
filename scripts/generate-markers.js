@@ -16,6 +16,21 @@ const categories = {
   bookstore: { color: '#934A78', icon: 'categoryIcons/bookstore.svg' },
 };
 
+// Custom tags (user-made categories) all use the generic tag icon, in one of a fixed set of
+// colors — so their pins can be pre-generated too, as tag-<color>-*.png. Keep these in sync
+// with TAG_COLORS in src/constants/tag-colors.ts.
+const tagColors = {
+  teal: '#2F7D7A',
+  rose: '#B04F63',
+  iris: '#6259A6',
+  denim: '#3F6496',
+  pine: '#3D6B4F',
+  slate: '#5E6470',
+};
+for (const [key, color] of Object.entries(tagColors)) {
+  categories[`tag-${key}`] = { color, icon: 'categoryIcons/tag.svg' };
+}
+
 // Simple rounded teardrop pin path in a 32x40 box.
 function pinSvg({ fill, stroke, strokeWidth }) {
   return `
@@ -60,7 +75,9 @@ async function generate(name, config) {
   };
 
   // Visited: solid filled pin, white icon.
-  const filledPin = await sharp(Buffer.from(pinSvg({ fill: config.color, stroke: config.color, strokeWidth: 0 })))
+  const filledPin = await sharp(
+    Buffer.from(pinSvg({ fill: config.color, stroke: config.color, strokeWidth: 0 })),
+  )
     .png()
     .toBuffer();
   const whiteIcon = await tintedIconBuffer(config.icon, '#FFFFFF', iconSize);
@@ -69,7 +86,9 @@ async function generate(name, config) {
     .toFile(path.join(OUT_DIR, `${name}-visited.png`));
 
   // Not visited: white/hollow pin, colored outline + colored icon.
-  const outlinePin = await sharp(Buffer.from(pinSvg({ fill: '#FFFFFF', stroke: config.color, strokeWidth: 3 })))
+  const outlinePin = await sharp(
+    Buffer.from(pinSvg({ fill: '#FFFFFF', stroke: config.color, strokeWidth: 3 })),
+  )
     .png()
     .toBuffer();
   const coloredIcon = await tintedIconBuffer(config.icon, config.color, iconSize);

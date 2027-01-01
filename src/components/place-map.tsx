@@ -3,10 +3,77 @@ import { AppleMaps, GoogleMaps } from 'expo-maps';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LogBox, Platform, StyleSheet } from 'react-native';
 
-import { clusterPlaces, type MapItem } from '@/lib/cluster-places';
-import type { Place, PlaceCategory } from '@/types/place';
+import { buildClusterIndex, DOT_ZOOM, type MapItem } from '@/lib/cluster-places';
+import type { TagColor } from '@/constants/tag-colors';
+import { usePlaces } from '@/hooks/use-places';
+import type { CustomTag, Place, PlaceCategory } from '@/types/place';
 
-type MarkerIcons = Record<PlaceCategory, { visited: ImageRef | null; notVisited: ImageRef | null }>;
+type IconPair = { visited: ImageRef | null; notVisited: ImageRef | null };
+type MarkerIcons = Record<PlaceCategory, IconPair>;
+/** Custom-tag pins: one generic tag icon, pre-generated in each TAG_COLORS color. */
+type TagIcons = Record<TagColor, IconPair>;
+
+function useIconPair(visited: number, notVisited: number): IconPair {
+  return { visited: useImage(visited), notVisited: useImage(notVisited) };
+}
+
+function useTagMarkerIcons(): TagIcons {
+  return {
+    teal: useIconPair(
+      require('@/assets/images/markers/tag-teal-visited.png'),
+      require('@/assets/images/markers/tag-teal-not-visited.png'),
+    ),
+    rose: useIconPair(
+      require('@/assets/images/markers/tag-rose-visited.png'),
+      require('@/assets/images/markers/tag-rose-not-visited.png'),
+    ),
+    iris: useIconPair(
+      require('@/assets/images/markers/tag-iris-visited.png'),
+      require('@/assets/images/markers/tag-iris-not-visited.png'),
+    ),
+    denim: useIconPair(
+      require('@/assets/images/markers/tag-denim-visited.png'),
+      require('@/assets/images/markers/tag-denim-not-visited.png'),
+    ),
+    pine: useIconPair(
+      require('@/assets/images/markers/tag-pine-visited.png'),
+      require('@/assets/images/markers/tag-pine-not-visited.png'),
+    ),
+    slate: useIconPair(
+      require('@/assets/images/markers/tag-slate-visited.png'),
+      require('@/assets/images/markers/tag-slate-not-visited.png'),
+    ),
+  };
+}
+
+function useTagDotIcons(): TagIcons {
+  return {
+    teal: useIconPair(
+      require('@/assets/images/markers/tag-teal-dot-visited.png'),
+      require('@/assets/images/markers/tag-teal-dot-not-visited.png'),
+    ),
+    rose: useIconPair(
+      require('@/assets/images/markers/tag-rose-dot-visited.png'),
+      require('@/assets/images/markers/tag-rose-dot-not-visited.png'),
+    ),
+    iris: useIconPair(
+      require('@/assets/images/markers/tag-iris-dot-visited.png'),
+      require('@/assets/images/markers/tag-iris-dot-not-visited.png'),
+    ),
+    denim: useIconPair(
+      require('@/assets/images/markers/tag-denim-dot-visited.png'),
+      require('@/assets/images/markers/tag-denim-dot-not-visited.png'),
+    ),
+    pine: useIconPair(
+      require('@/assets/images/markers/tag-pine-dot-visited.png'),
+      require('@/assets/images/markers/tag-pine-dot-not-visited.png'),
+    ),
+    slate: useIconPair(
+      require('@/assets/images/markers/tag-slate-dot-visited.png'),
+      require('@/assets/images/markers/tag-slate-dot-not-visited.png'),
+    ),
+  };
+}
 
 function useMarkerIcons(): MarkerIcons {
   const restaurantVisited = useImage(require('@/assets/images/markers/restaurant-visited.png'));
@@ -97,14 +164,6 @@ function useDotIcons(): MarkerIcons {
 }
 
 /**
- * Below this zoom (roughly "a whole metro area or wider"), pins become plain colored dots:
- * a calm overview. At/above it they're the icon pins, so category is readable by shape
- * and not by color alone (WCAG 1.4.1 — several category colors are close, and color-blind
- * users can't rely on them). INITIAL_ZOOM (12) is above this, so the map opens on icons.
- */
-const DOT_ZOOM = 11;
-
-/**
  * Google Maps style: hide Google's own business/landmark icons and labels, and transit
  * station icons, so the only icons on the map are the user's own pins. Roads, place
  * names, neighborhoods and park/water shading stay. (Also means a tap can't land on a
@@ -143,9 +202,21 @@ function clusterIconFor(icons: (ImageRef | null)[], count: number): ImageRef | u
   return icons[Math.min(count, 10) - 2] ?? undefined;
 }
 
-function iconFor(icons: MarkerIcons, place: Place): ImageRef | undefined {
-  const byCategory = icons[place.category];
-  return (place.visited ? byCategory.visited : byCategory.notVisited) ?? undefined;
+function iconFor(
+  icons: MarkerIcons,
+  tagIcons: TagIcons,
+  tags: CustomTag[],
+  place: Place,
+): ImageRef | undefined {
+  let pair: IconPair;
+  if (place.category.startsWith('tag:')) {
+    // A missing tag (shouldn't happen — tags can't be deleted yet) falls back to slate.
+    const color = tags.find((tag) => tag.id === place.category)?.color ?? 'slate';
+    pair = tagIcons[color];
+  } else {
+    pair = icons[place.category as PlaceCategory];
+  }
+  return (place.visited ? pair.visited : pair.notVisited) ?? undefined;
 }
 
 // expo-maps 57.0.2's GoogleMapsView wrapper calls the native setCameraPosition but drops
@@ -234,6 +305,9 @@ export function PlaceMap({
   const appleRef = useRef<AppleMaps.MapView>(null);
   const icons = useMarkerIcons();
   const dotIcons = useDotIcons();
+  const tagIcons = useTagMarkerIcons();
+  const tagDotIcons = useTagDotIcons();
+  const { tags } = usePlaces();
   const clusterIcons = useClusterIcons();
 
   // Current zoom, rounded to half-levels so clustering only recomputes when it could
@@ -242,11 +316,11 @@ export function PlaceMap({
   const handleCameraMove = (event: { zoom: number }) => setZoom(Math.round(event.zoom * 2) / 2);
 
   const showDots = zoom < DOT_ZOOM;
-  // Dots are much smaller than pins, so they only merge when they'd genuinely overlap.
-  const items = useMemo(
-    () => clusterPlaces(places, zoom, showDots ? 16 : undefined),
-    [places, zoom, showDots],
-  );
+  // Clusters for every zoom are built once per set of places, so that zooming in only ever
+  // splits bubbles (see buildClusterIndex); each camera move is then just a lookup.
+  // INITIAL_ZOOM (12) is above DOT_ZOOM, so the map opens on icon pins.
+  const clusterIndex = useMemo(() => buildClusterIndex(places), [places]);
+  const items = clusterIndex(zoom);
   const itemsById = new Map(
     items.map((item) => [item.kind === 'place' ? item.place.id : item.id, item] as const),
   );
@@ -274,7 +348,9 @@ export function PlaceMap({
             latitude: item.place.latitude,
             longitude: item.place.longitude,
           },
-          icon: iconFor(showDots ? dotIcons : icons, item.place),
+          icon: showDots
+            ? iconFor(dotIcons, tagDotIcons, tags, item.place)
+            : iconFor(icons, tagIcons, tags, item.place),
         }
       : {
           id: item.id,

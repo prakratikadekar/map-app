@@ -1,11 +1,11 @@
 import { Image } from 'expo-image';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { CategoryTag } from '@/components/category-tag';
+import { categoryInfo, CategoryTag } from '@/components/category-tag';
 import { StarRating } from '@/components/star-rating';
 import { ThemedText } from '@/components/themed-text';
 import { Typography } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { usePlaces } from '@/hooks/use-places';
 import type { Place } from '@/types/place';
 
 type PlaceListRowProps = {
@@ -14,16 +14,14 @@ type PlaceListRowProps = {
 };
 
 export function PlaceListRow({ place, onPress }: PlaceListRowProps) {
-  const theme = useTheme();
+  const { tags } = usePlaces();
 
   return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
       <Image
         source={require('@/assets/images/pin.svg')}
         style={styles.pin}
-        tintColor={theme[place.category]}
+        tintColor={categoryInfo(place.category, tags).color}
       />
       <View style={styles.text}>
         <ThemedText style={styles.name} numberOfLines={1}>

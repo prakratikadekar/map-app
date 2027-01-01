@@ -20,7 +20,7 @@ export default function ListScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const theme = useTheme();
-  const { places, updatePlace, removePlace } = usePlaces();
+  const { places, updatePlace, removePlace, tags } = usePlaces();
 
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState(defaultFilters);
@@ -29,9 +29,9 @@ export default function ListScreen() {
 
   const visiblePlaces = useMemo(() => {
     const byFilters = filterPlaces(places, filters);
-    const matched = byFilters.filter((place) => matchesSearch(place, search));
+    const matched = byFilters.filter((place) => matchesSearch(place, search, tags));
     return [...matched].sort((a, b) => a.name.localeCompare(b.name));
-  }, [places, filters, search]);
+  }, [places, filters, search, tags]);
 
   const selectedPlace: Place | undefined = places.find((place) => place.id === selectedPlaceId);
 
@@ -52,7 +52,10 @@ export default function ListScreen() {
         keyExtractor={(place) => place.id}
         contentContainerStyle={[
           styles.listContent,
-          { paddingTop: insets.top + 12, paddingBottom: insets.bottom + BottomTabInset + Spacing.three },
+          {
+            paddingTop: insets.top + 12,
+            paddingBottom: insets.bottom + BottomTabInset + Spacing.three,
+          },
         ]}
         ItemSeparatorComponent={() => (
           <View style={[styles.separator, { backgroundColor: theme.backgroundElement }]} />
@@ -69,7 +72,8 @@ export default function ListScreen() {
                 style={[
                   styles.filterButton,
                   isFiltering(filters) && { backgroundColor: Colors.light.accent },
-                ]}>
+                ]}
+              >
                 <Image
                   source={require('@/assets/images/filter.svg')}
                   style={styles.filterIcon}
@@ -109,7 +113,8 @@ export default function ListScreen() {
       {selectedPlace && (
         <ScrollView
           style={[styles.sheet, { bottom: sheetBottom, maxHeight: '70%' }]}
-          contentContainerStyle={{ paddingBottom: insets.bottom + 16 }}>
+          contentContainerStyle={{ paddingBottom: insets.bottom + 16 }}
+        >
           <PlaceInfoCard
             place={selectedPlace}
             onClose={() => setSelectedPlaceId(null)}
@@ -120,7 +125,8 @@ export default function ListScreen() {
               removePlace(selectedPlace.id);
               setSelectedPlaceId(null);
             }}
-            onChangeRating={(rating) => updatePlace(selectedPlace.id, { rating })}
+            // Rating a place means you've been there, so it flips to Visited.
+            onChangeRating={(rating) => updatePlace(selectedPlace.id, { rating, visited: true })}
             onChangeVisited={(visited) => updatePlace(selectedPlace.id, { visited })}
             onChangeReflection={(reflection) => updatePlace(selectedPlace.id, { reflection })}
             onChangeLists={(listIds) => updatePlace(selectedPlace.id, { listIds })}

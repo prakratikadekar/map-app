@@ -13,12 +13,7 @@ export function ListPill({ label, selected = false, createNew = false }: ListPil
   const tint = createNew ? Colors.light.text : selected ? Colors.light.accent : Colors.light.text;
 
   return (
-    <View
-      style={[
-        styles.pill,
-        { borderColor: tint },
-        createNew && styles.dashed,
-      ]}>
+    <View style={[styles.pill, { borderColor: tint }, createNew && styles.dashed]}>
       <ThemedText style={[styles.label, { color: tint }]}>
         {createNew ? `+ ${label}` : label}
       </ThemedText>
@@ -29,6 +24,7 @@ export function ListPill({ label, selected = false, createNew = false }: ListPil
 // Same legibility bump as CategoryTag — Figma's 8px miniLabel token is spec-sheet scale,
 // not a real on-device size.
 const LABEL_SIZE = 12;
+const LINE_HEIGHT = 16;
 
 const styles = StyleSheet.create({
   pill: {
@@ -46,6 +42,8 @@ const styles = StyleSheet.create({
   label: {
     fontFamily: Typography.miniLabel.fontFamily,
     fontSize: LABEL_SIZE,
-    lineHeight: LABEL_SIZE,
+    // A line height equal to the font size clipped descenders on Android ("g" in
+    // "Manga", "tag"); the 24-high pill still centers the taller line.
+    lineHeight: LINE_HEIGHT,
   },
 });

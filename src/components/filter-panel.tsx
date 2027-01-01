@@ -2,20 +2,24 @@ import { Image } from 'expo-image';
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { CategoryTag } from '@/components/category-tag';
+import {
+  categoryInfo,
+  CategoryTag,
+  isCustomTag,
+  useCategoryOptions,
+} from '@/components/category-tag';
 import { StarRating } from '@/components/star-rating';
 import { ThemedText } from '@/components/themed-text';
 import { Colors, Typography } from '@/constants/theme';
 import { usePlaces } from '@/hooks/use-places';
 import {
-  ALL_CATEGORIES,
   defaultFilters,
   isFiltering,
   placeLocation,
   type PlaceFilters,
   type VisitFilter,
 } from '@/types/filters';
-import type { Place, PlaceCategory } from '@/types/place';
+import type { CategoryId, Place, PlaceCategory } from '@/types/place';
 
 // Matches Figma's "Filter Panel" component (Design System page, node 1:842): a
 // drill-down menu of Location / Category / Rating / Your Lists / Visit Status rows,
@@ -65,7 +69,8 @@ const sectionTitles: Record<Exclude<Section, 'menu'>, string> = {
 export function FilterPanel({ filters, places, onApply, onClose }: FilterPanelProps) {
   // Edits stay local until "Apply filters" — closing the panel discards them.
   const [draft, setDraft] = useState(filters);
-  const { lists } = usePlaces();
+  const { lists, tags } = usePlaces();
+  const categoryOptions = useCategoryOptions();
   const [section, setSection] = useState<Section>('menu');
 
   const locationOptions = useMemo(() => {
@@ -77,19 +82,18 @@ export function FilterPanel({ filters, places, onApply, onClose }: FilterPanelPr
     return [...set].sort((a, b) => a.localeCompare(b));
   }, [places]);
 
-  // "All categories" is stored as the full list (see defaultFilters), but in the picker
-  // nothing-checked reads more naturally as "no category filter".
-  const checkedCategories =
-    draft.categories.length === ALL_CATEGORIES.length ? [] : draft.categories;
+  // Empty = no category filter (see defaultFilters) — so tags created later are included.
+  const checkedCategories = draft.categories;
 
-  function toggleCategory(category: PlaceCategory) {
-    const next = checkedCategories.includes(category)
+  function toggleCategory(category: CategoryId) {
+    const categories = checkedCategories.includes(category)
       ? checkedCategories.filter((c) => c !== category)
       : [...checkedCategories, category];
-    const categories =
-      next.length === 0 || next.length === ALL_CATEGORIES.length ? ALL_CATEGORIES : next;
     setDraft({ ...draft, categories });
   }
+
+  const categoryName = (category: CategoryId) =>
+    isCustomTag(category) ? categoryInfo(category, tags).label : categoryPlural[category];
 
   function toggleList(id: string) {
     const listIds = draft.listIds.includes(id)
@@ -116,7 +120,7 @@ export function FilterPanel({ filters, places, onApply, onClose }: FilterPanelPr
       checkedCategories.length === 0
         ? undefined
         : checkedCategories.length <= 2
-          ? checkedCategories.map((c) => categoryPlural[c]).join(', ')
+          ? checkedCategories.map(categoryName).join(', ')
           : `${checkedCategories.length} categories`,
     rating:
       draft.minRating === 0
@@ -211,7 +215,7 @@ export function FilterPanel({ filters, places, onApply, onClose }: FilterPanelPr
 
         {section === 'category' && (
           <Rows>
-            {ALL_CATEGORIES.map((category) => (
+            {categoryOptions.map((category) => (
               <OptionRow
                 key={category}
                 selected={checkedCategories.includes(category)}

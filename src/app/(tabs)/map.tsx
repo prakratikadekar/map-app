@@ -22,7 +22,7 @@ export default function MapScreen() {
     focusPlaceId?: string;
     dropPin?: string;
   }>();
-  const { places, updatePlace, removePlace } = usePlaces();
+  const { places, updatePlace, removePlace, tags } = usePlaces();
 
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState(defaultFilters);
@@ -75,8 +75,8 @@ export default function MapScreen() {
 
   const visiblePlaces = useMemo(() => {
     const byFilters = filterPlaces(places, filters);
-    return byFilters.filter((place) => matchesSearch(place, search));
-  }, [places, filters, search]);
+    return byFilters.filter((place) => matchesSearch(place, search, tags));
+  }, [places, filters, search, tags]);
 
   const selectedPlace: Place | undefined = places.find((place) => place.id === selectedPlaceId);
 
@@ -124,7 +124,8 @@ export default function MapScreen() {
             style={[
               styles.filterButton,
               isFiltering(filters) && { backgroundColor: Colors.light.accent },
-            ]}>
+            ]}
+          >
             <Image
               source={require('@/assets/images/filter.svg')}
               style={styles.filterIcon}
@@ -155,7 +156,8 @@ export default function MapScreen() {
               setFilters(defaultFilters);
             }}
             accessibilityRole="button"
-            accessibilityLabel="Clear search and filters">
+            accessibilityLabel="Clear search and filters"
+          >
             <ThemedText themeColor="textSecondary" style={styles.emptyText}>
               {visiblePlaces.length === 0
                 ? 'No places match your search or filters.'
@@ -169,8 +171,21 @@ export default function MapScreen() {
 
       <Pressable
         onPress={() => router.push('/add-place')}
-        style={[styles.addButton, { bottom: insets.bottom + 90 }]}>
-        <Image source={require('@/assets/images/plus.svg')} style={styles.addIcon} tintColor="#FFFFFF" />
+        style={[styles.addButton, { bottom: insets.bottom + 90 }]}
+        accessibilityRole="button"
+        accessibilityLabel="Add a place"
+        // Sits underneath an open card/filter panel (see styles.backdrop), so keep screen
+        // readers from reaching it there too.
+        accessibilityElementsHidden={!!selectedPlace || showFilterPanel}
+        importantForAccessibility={
+          selectedPlace || showFilterPanel ? 'no-hide-descendants' : 'auto'
+        }
+      >
+        <Image
+          source={require('@/assets/images/plus.svg')}
+          style={styles.addIcon}
+          tintColor="#FFFFFF"
+        />
       </Pressable>
 
       {(selectedPlace || showFilterPanel) && (
@@ -186,7 +201,8 @@ export default function MapScreen() {
       {selectedPlace && (
         <ScrollView
           style={[styles.sheet, { bottom: sheetBottom, maxHeight: '70%' }]}
-          contentContainerStyle={{ paddingBottom: insets.bottom + 16 }}>
+          contentContainerStyle={{ paddingBottom: insets.bottom + 16 }}
+        >
           <PlaceInfoCard
             place={selectedPlace}
             onClose={() => setSelectedPlaceId(null)}
@@ -197,7 +213,8 @@ export default function MapScreen() {
               removePlace(selectedPlace.id);
               setSelectedPlaceId(null);
             }}
-            onChangeRating={(rating) => updatePlace(selectedPlace.id, { rating })}
+            // Rating a place means you've been there, so it flips to Visited.
+            onChangeRating={(rating) => updatePlace(selectedPlace.id, { rating, visited: true })}
             onChangeVisited={(visited) => updatePlace(selectedPlace.id, { visited })}
             onChangeReflection={(reflection) => updatePlace(selectedPlace.id, { reflection })}
             onChangeLists={(listIds) => updatePlace(selectedPlace.id, { listIds })}
@@ -318,14 +335,22 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
   },
+  // On Android, `elevation` decides what draws on top, whatever the render order, so the
+  // add button's elevation 6 floated it over the card. The backdrop and sheets sit above
+  // it (the sheet wrapper has no background, so its elevation casts no extra shadow).
+  // The backdrop also covers the button, so a tap there closes the card instead.
   backdrop: {
     ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(0,0,0,0.2)',
+    elevation: 7,
+    zIndex: 7,
   },
   sheet: {
     position: 'absolute',
     left: ScreenPadding,
     right: ScreenPadding,
     bottom: 16,
+    elevation: 8,
+    zIndex: 8,
   },
 });

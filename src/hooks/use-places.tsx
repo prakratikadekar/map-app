@@ -10,8 +10,16 @@ import {
 } from 'react';
 
 import { deletePlacePhoto } from '@/lib/place-photos';
-import { loadLists, loadPlaces, saveLists, savePlaces } from '@/lib/places-storage';
-import type { Place, PlaceList } from '@/types/place';
+import type { TagColor } from '@/constants/tag-colors';
+import {
+  loadLists,
+  loadPlaces,
+  loadTags,
+  saveLists,
+  savePlaces,
+  saveTags,
+} from '@/lib/places-storage';
+import type { CustomTag, Place, PlaceList } from '@/types/place';
 
 function generateId() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -26,6 +34,9 @@ type PlacesContextValue = {
   lists: PlaceList[];
   /** Creates a list (or returns the existing one with the same name, case-insensitive). */
   addList: (name: string, description?: string) => Promise<PlaceList>;
+  tags: CustomTag[];
+  /** Creates a custom tag (or returns the existing one with the same name, case-insensitive). */
+  addTag: (name: string, color: TagColor) => Promise<CustomTag>;
 };
 
 const PlacesContext = createContext<PlacesContextValue | null>(null);
@@ -49,14 +60,22 @@ export function PlacesProvider({ children }: PropsWithChildren) {
   const listsRef = useRef<PlaceList[]>([]);
   const listsSaveQueueRef = useRef(Promise.resolve());
 
+  const [tags, setTags] = useState<CustomTag[]>([]);
+  const tagsRef = useRef<CustomTag[]>([]);
+  const tagsSaveQueueRef = useRef(Promise.resolve());
+
   useEffect(() => {
-    Promise.all([loadPlaces(), loadLists()]).then(([loadedPlaces, loadedLists]) => {
-      placesRef.current = loadedPlaces;
-      setPlaces(loadedPlaces);
-      listsRef.current = loadedLists;
-      setLists(loadedLists);
-      setIsLoading(false);
-    });
+    Promise.all([loadPlaces(), loadLists(), loadTags()]).then(
+      ([loadedPlaces, loadedLists, loadedTags]) => {
+        placesRef.current = loadedPlaces;
+        setPlaces(loadedPlaces);
+        listsRef.current = loadedLists;
+        setLists(loadedLists);
+        tagsRef.current = loadedTags;
+        setTags(loadedTags);
+        setIsLoading(false);
+      },
+    );
   }, []);
 
   const commit = useCallback((next: Place[]) => {
@@ -100,13 +119,33 @@ export function PlacesProvider({ children }: PropsWithChildren) {
         await listsSaveQueueRef.current;
         return list;
       },
+      tags,
+      async addTag(name, color) {
+        const trimmed = name.trim();
+        const existing = tagsRef.current.find(
+          (tag) => tag.name.toLowerCase() === trimmed.toLowerCase(),
+        );
+        if (existing) return existing;
+        const tag: CustomTag = {
+          id: `tag:${generateId()}`,
+          name: trimmed,
+          color,
+          createdAt: new Date().toISOString(),
+        };
+        const next = [...tagsRef.current, tag];
+        tagsRef.current = next;
+        setTags(next);
+        tagsSaveQueueRef.current = tagsSaveQueueRef.current.then(() => saveTags(next));
+        await tagsSaveQueueRef.current;
+        return tag;
+      },
       async removePlace(id) {
         const removed = placesRef.current.find((place) => place.id === id);
         await commit(placesRef.current.filter((place) => place.id !== id));
         deletePlacePhoto(removed?.photoUri);
       },
     }),
-    [places, isLoading, commit, lists],
+    [places, isLoading, commit, lists, tags],
   );
 
   return <PlacesContext.Provider value={value}>{children}</PlacesContext.Provider>;

@@ -215,7 +215,7 @@ All of the above verified live on-device (not just `tsc`/`eslint`, though both s
 - **Decision:** keep category icons in pins. Color alone isn't enough: Cafe/Market/Restaurant are all warm browns, Park/Museum both muted, and color-only meaning fails WCAG 1.4.1 for color-blind users. To keep the zoomed-out map calm (the original case-study concern), pins become **small colored dots below zoom 11** and turn back into icon pins when zoomed in ([place-map.tsx](src/components/place-map.tsx) `DOT_ZOOM`). Dots keep visited/not-visited as filled vs. ring. Dot images come from `generate-markers.js`.
 - **Google's own place icons and labels hidden** (businesses, landmarks, transit stations) via a map style, plus `pointsOfInterest: { including: [] }` on Apple Maps. Your pins are now the only icons on the map; roads, neighborhoods and park/water shading stay. Side effect: a tap can no longer land on a Google place label, so dropped pins always start from the reverse-geocoded address. (`onPOIClick` is still wired but won't fire with labels hidden.)
 - Verified on the emulator: no Google place labels at street zoom, and zooming out switches the pin to a dot.
-- Clustering uses a smaller merge radius for dots, since they're much smaller than pins.
+- Dots merge less than pins, since they're much smaller (grouping is based on each marker's drawn size; see 2027-01-01).
 
 ## 2026-12-30 — Custom lists
 
@@ -225,6 +225,43 @@ All of the above verified live on-device (not just `tsc`/`eslint`, though both s
 - **Verified on the emulator:** created a list from Bookoff's card (selected immediately), then filtered by it → "Showing 1 of 13 places". The test list was then removed from storage (backed up first).
 - **Matched to Figma (same day):** the create sheet now follows Figma's "Create custom list bottom sheet" (21:4898) and "Custom list" field (21:4373): title "Create new list", "Name of list" and "Give the list a description" fields (48-high, 12-radius, faint border), and one "Save list" button that's faded until a name is typed. It's a floating card inset 11dp from each side, with no Cancel button (tap outside or press Back to dismiss). Lists can now store an optional `description`. Verified the empty and filled states on the emulator. The full "New list" screens (21:5037, 21:5166) couldn't be read: the Figma MCP hit its Starter-plan limit, so the sheet's placement came from the file's structure (inset 11, bottom ≈24).
 - **Still to do:** rename/delete a list (e.g. long-press in the filter's Your Lists screen), plus a list count on Profile. Needs a Figma pass: how list pills look on the info card.
+
+## 2027-01-01 — Pin grouping that stays consistent while zooming
+
+- **A pin touching a count bubble now joins it.** Grouping used to compare only the places' points, but pins are drawn *above* their point while bubbles are centered, so a pin could visibly overlap a bubble and still stay separate. Now two markers merge when the boxes they're actually drawn in overlap (pin 32×40 above its tip, bubble 28, dot 14), repeated until nothing overlaps.
+- **Zooming in only ever splits bubbles.** Groups are built from the closest zoom outwards: each zoom level starts from the level just inside it and only merges further (the supercluster approach). So a pin visible on its own at one zoom is still there at every closer zoom, and never gets reshuffled into a different bubble. Tapping a bubble zooms to exactly the level where it splits. The whole hierarchy is built once per set of places ([cluster-places.ts](src/lib/cluster-places.ts) `buildClusterIndex`).
+- Verified on the emulator by stepping through four zoom levels: Midtown "5" → "4" + a bookstore → individual pins, with nothing disappearing on the way in.
+
+## 2027-01-01 — Custom tags ("+ Create new tag")
+
+- **Where:** a dashed "+ Create new tag" pill after the category tags on Add a place and Edit place ([CategoryPicker](src/components/category-picker.tsx)). It opens the same floating sheet as "Create new list" (now shared as [CreateSheet](src/components/create-sheet.tsx)): "Name of tag" plus **Choose a color**, then "Save tag". The new tag is selected straight away.
+- **Icon:** no icon picker. Every custom tag uses one generic tag icon (Phosphor "light" `tag`, matching the Market/Bookstore stand-ins), so pins still have a shape and don't rely on color alone.
+- **Colors:** six muted options in [tag-colors.ts](src/constants/tag-colors.ts): teal, rose, iris, denim, pine, slate. No neon, black or white. Each has ≥4.5:1 contrast on white (the tinted label text and pin outline stay readable) and is kept clear of the built-in category colors. The sheet pre-selects the first color no tag uses yet, and the selected swatch gets a ring (shape, not just color).
+- **Map pins:** pre-generated for each color by `generate-markers.js` (`tag-<color>-*.png`: pin plus dot, visited and not-visited). A new color has to be added in both places.
+- **Everywhere else a category shows:** filter panel (Category section lists your tags; "nothing checked" now means any category, so new tags are included by default), Profile's "By category", list rows, the info card, and search (a tag's name finds its places).
+- **Data:** tags are stored under their own AsyncStorage key (`tags`); `Place.category` holds `tag:<id>` for a custom tag. Existing places needed no migration.
+- **Verified on the emulator:** added Strand Bookstore → created "Used books" in iris → it showed selected, the card showed the tag, the map showed an iris tag pin, and filtering by it gave "Showing 1 of 14 places". The test place and tag were then removed (storage backed up first).
+- **Not checked against Figma:** the "create new tag" component couldn't be read (Figma MCP hit its Starter-plan limit again), so the pill and sheet copy the custom-list versions. Re-check when the limit resets.
+- **Still to do:** rename/delete a tag, or change its color.
+
+## 2027-01-01 — Rating a place marks it Visited
+
+- Search nicknames: "nyc" also matches New York and the five boroughs ([filter-places.ts](src/lib/filter-places.ts) `searchAliases`; add more there). Verified: "Bookoff nyc" → 3 places.
+- Tapping a star (1–5; there's no "0" tap) also switches the place to **Visited**, on Add a place and on the place card (Map and List tabs). You can still switch it back to "Not been" by hand afterwards; the rating isn't cleared.
+
+## 2027-01-01 — iPhone build setup (not built yet)
+
+- **Done in the project:** iOS bundle ID `com.prakratikadekar.mymapapp` (same as Android) in [app.json](app.json); [eas.json](eas.json) with a `preview` profile (internal distribution: a standalone build that runs without Metro). Place search picks its key per platform and sends `X-Ios-Bundle-Identifier` on iOS ([place-search.ts](src/lib/place-search.ts)), because a Google key can be restricted to Android apps *or* iOS apps, not both.
+- **Remaining, in order:**
+  1. Apple Developer Program ($99/yr) approved; free Expo account.
+  2. Google Cloud: create a second key → Application restriction **iOS apps**, bundle ID `com.prakratikadekar.mymapapp` → API restriction **Places API (New)**. (Maps on iPhone are Apple Maps, so no Maps SDK key is needed.)
+  3. `npx eas-cli login`, then `npx eas-cli init` to link the project. It prints a `projectId`; because config is in `app.config.js`, it may ask you to add `extra.eas.projectId` by hand.
+  4. `npx eas-cli env:create --environment preview --name GOOGLE_PLACES_IOS_API_KEY --visibility sensitive` and paste the iOS key when prompted (`.env.local` is never uploaded).
+  5. `npx eas-cli device:create` → open the link on the iPhone in Safari → Download Profile → Settings → Install.
+  6. `npx eas-cli build --platform ios --profile preview` → sign in with the Apple ID, let EAS manage signing, select the phone.
+  7. Build page → Install → scan the QR code → open the app once → Settings → Privacy & Security → Developer Mode → on, restart.
+- **Expect:** the iOS side (Apple Maps markers, anchors, clustering, sheets) has never run, so a round of fixes is likely. Saved places stay on the emulator; the phone starts empty.
+- `.env.example` is currently deleted in the working copy (not by Claude). If restored, add `GOOGLE_PLACES_IOS_API_KEY=` to it.
 
 ## Open decisions
 1. ~~Profile screen (accounts)~~ — resolved in Phase 5: a stats-and-about view, no accounts (confirmed none are needed for a local single-device app). The screen's actual *design* is a separate, still-open gap — see "Design gaps" at the top.

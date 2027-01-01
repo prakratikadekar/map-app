@@ -3,13 +3,12 @@ import { useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { CategoryTag } from '@/components/category-tag';
+import { CategoryTag, useCategoryOptions } from '@/components/category-tag';
 import { ThemedText } from '@/components/themed-text';
 import { BottomTabInset, ScreenPadding, Spacing, Typography } from '@/constants/theme';
 import { usePlaces } from '@/hooks/use-places';
 import { useTheme } from '@/hooks/use-theme';
-import { ALL_CATEGORIES } from '@/types/filters';
-import type { PlaceCategory } from '@/types/place';
+import type { CategoryId } from '@/types/place';
 
 // No design reference exists for this screen anywhere in the Figma file (see
 // TODO.md's "Open decisions"). The app has no accounts/auth at all — everything is
@@ -20,18 +19,17 @@ export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const { places } = usePlaces();
+  const categoryOptions = useCategoryOptions();
 
   const stats = useMemo(() => {
-    const byCategory = Object.fromEntries(
-      ALL_CATEGORIES.map((category) => [category, 0]),
-    ) as Record<PlaceCategory, number>;
+    const byCategory = new Map<CategoryId, number>(categoryOptions.map((c) => [c, 0]));
     let visited = 0;
     for (const place of places) {
-      byCategory[place.category] += 1;
+      byCategory.set(place.category, (byCategory.get(place.category) ?? 0) + 1);
       if (place.visited) visited += 1;
     }
     return { total: places.length, byCategory, visited, notVisited: places.length - visited };
-  }, [places]);
+  }, [places, categoryOptions]);
 
   const appName = Constants.expoConfig?.name ?? 'Pinned';
   const appVersion = Constants.expoConfig?.version;
@@ -45,7 +43,8 @@ export default function ProfileScreen() {
             paddingTop: insets.top + 12,
             paddingBottom: insets.bottom + BottomTabInset + Spacing.three,
           },
-        ]}>
+        ]}
+      >
         <ThemedText style={styles.title}>Profile</ThemedText>
 
         <View style={[styles.card, { backgroundColor: theme.segmentedControlSelectedFill }]}>
@@ -57,10 +56,12 @@ export default function ProfileScreen() {
 
         <ThemedText style={styles.sectionLabel}>By category</ThemedText>
         <View style={[styles.card, { backgroundColor: theme.segmentedControlSelectedFill }]}>
-          {ALL_CATEGORIES.map((category) => (
+          {categoryOptions.map((category) => (
             <View key={category} style={styles.statRow}>
               <CategoryTag category={category} selected />
-              <ThemedText style={styles.statCount}>{stats.byCategory[category]}</ThemedText>
+              <ThemedText style={styles.statCount}>
+                {stats.byCategory.get(category) ?? 0}
+              </ThemedText>
             </View>
           ))}
         </View>
